@@ -1,0 +1,578 @@
+/* ========================================================
+   AURA WEDDING SAAS - GUEST MANAGEMENT STYLING
+   Palette: Deep Plum, Ivory, White, Gold Accents
+   ======================================================== */
+
+.guests-page-content {
+  padding: 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  max-width: 1440px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+/* Page Header & Actions Bar */
+.guests-header-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.guests-header-left {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.guests-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--gold-dark);
+  font-weight: 700;
+}
+
+.guests-page-title {
+  font-family: var(--font-serif);
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--plum-darkest);
+  line-height: 1.2;
+}
+
+.guests-page-subtitle {
+  font-size: 13.5px;
+  color: var(--plum-muted);
+}
+
+.header-action-buttons {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.btn-import-csv {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  background: var(--ivory-surface);
+  border: 1.5px solid var(--gold-primary);
+  border-radius: 9px;
+  color: var(--gold-dark);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition: all 0.2s ease;
+}
+
+.btn-import-csv:hover {
+  background: rgba(197, 160, 89, 0.12);
+  transform: translateY(-1px);
+  border-color: var(--gold-dark);
+}
+
+.btn-export-csv {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 14px;
+  background: var(--ivory-surface);
+  border: 1px solid var(--ivory-border);
+  border-radius: 9px;
+  color: var(--plum-text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-export-csv:hover {
+  border-color: var(--gold-primary);
+  color: var(--plum-primary);
+}
+
+.btn-add-guest {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 22px;
+  background: linear-gradient(135deg, #3B1235 0%, #20071C 100%);
+  border: 1px solid rgba(197, 160, 89, 0.4);
+  border-radius: 9px;
+  color: #FAF8F5;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(42, 13, 38, 0.2);
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.btn-add-guest:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 22px rgba(42, 13, 38, 0.3), 0 0 14px rgba(197, 160, 89, 0.25);
+  border-color: var(--gold-light);
+}
+
+/* KPI Summary Cards Grid */
+.guests-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 18px;
+}
+
+.guest-kpi-card {
+  background: var(--ivory-surface);
+  border: 1px solid var(--ivory-border);
+  border-radius: 14px;
+  padding: 20px 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-shadow: var(--shadow-sm);
+  position: relative;
+  overflow: hidden;
+  transition: all 0.2s ease;
+}
+
+.guest-kpi-card::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--gold-gradient);
+  opacity: 0.6;
+}
+
+.guest-kpi-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+  border-color: rgba(197, 160, 89, 0.4);
+}
+
+.kpi-stat-info {
+  display: flex;
+  flex-direction: column;
+}
+
+.kpi-stat-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--plum-muted);
+  margin-bottom: 4px;
+}
+
+.kpi-stat-value {
+  font-family: var(--font-serif);
+  font-size: 32px;
+  font-weight: 700;
+  color: var(--plum-darkest);
+  line-height: 1;
+}
+
+.kpi-stat-sub {
+  font-size: 11.5px;
+  color: #8C788A;
+  margin-top: 5px;
+}
+
+.guest-kpi-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* Toolbar & Filters */
+.guests-toolbar-card {
+  background: var(--ivory-surface);
+  border: 1px solid var(--ivory-border);
+  border-radius: 14px;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: var(--shadow-sm);
+}
+
+.toolbar-primary-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.toolbar-secondary-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 12px;
+  border-top: 1px solid #F5F1E8;
+}
+
+.guest-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 280px;
+  flex: 1;
+}
+
+.guest-search-icon {
+  position: absolute;
+  left: 12px;
+  color: #8C788A;
+  pointer-events: none;
+}
+
+.guest-search-input {
+  width: 100%;
+  padding: 10px 14px 10px 38px;
+  background: var(--ivory-base);
+  border: 1.5px solid var(--ivory-border);
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--plum-darkest);
+  outline: none;
+  transition: all 0.2s ease;
+}
+
+.guest-search-input:focus {
+  border-color: var(--gold-primary);
+  background: #FFFFFF;
+  box-shadow: 0 0 0 3px var(--gold-glow);
+}
+
+.dropdown-filter-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.filter-dropdown-select {
+  padding: 9px 14px;
+  background: var(--ivory-base);
+  border: 1.5px solid var(--ivory-border);
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--plum-darkest);
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.2s ease;
+}
+
+.filter-dropdown-select:hover {
+  border-color: var(--gold-primary);
+}
+
+/* Status Filter Segmented Buttons */
+.rsvp-filter-pills {
+  display: flex;
+  background: var(--ivory-muted);
+  border: 1px solid var(--ivory-border);
+  border-radius: 10px;
+  padding: 3px;
+  gap: 2px;
+}
+
+.rsvp-pill-btn {
+  padding: 6px 14px;
+  border: none;
+  background: transparent;
+  color: var(--plum-muted);
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.rsvp-pill-btn:hover {
+  color: var(--plum-deep);
+}
+
+.rsvp-pill-btn.active {
+  background: #FFFFFF;
+  color: var(--plum-deep);
+  box-shadow: 0 1px 4px rgba(42, 13, 38, 0.08);
+  font-weight: 700;
+}
+
+/* Table Card */
+.guests-table-card {
+  background: var(--ivory-surface);
+  border: 1px solid var(--ivory-border);
+  border-radius: 14px;
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.table-header-info {
+  padding: 16px 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--ivory-border);
+  background: #FCFAF6;
+}
+
+.guests-main-table {
+  width: 100%;
+  min-width: 960px;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.guests-main-table th {
+  padding: 13px 20px;
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--plum-muted);
+  font-weight: 700;
+  background: #FAF7F2;
+  border-bottom: 1px solid var(--ivory-border);
+}
+
+.guests-main-table td {
+  padding: 15px 20px;
+  border-bottom: 1px solid var(--ivory-border);
+  font-size: 13.5px;
+  vertical-align: middle;
+}
+
+.guests-main-table tbody tr {
+  transition: background-color 0.15s ease;
+}
+
+.guests-main-table tbody tr:hover {
+  background-color: #FAF7F2;
+}
+
+/* Guest Avatar & Monogram */
+.guest-name-cell {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.guest-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, rgba(223, 194, 126, 0.3) 0%, rgba(59, 18, 53, 0.35) 100%);
+  border: 1px solid rgba(197, 160, 89, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-serif);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--plum-deep);
+  flex-shrink: 0;
+}
+
+.guest-name-wrap {
+  display: flex;
+  flex-direction: column;
+}
+
+.guest-full-name {
+  font-weight: 600;
+  color: var(--plum-darkest);
+  font-size: 14px;
+}
+
+.guest-notes-preview {
+  font-size: 11.5px;
+  color: var(--plum-muted);
+  font-style: italic;
+  margin-top: 1px;
+}
+
+/* Contact Column */
+.guest-contact-col {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12.5px;
+}
+
+.contact-email {
+  color: #3B1235;
+  text-decoration: none;
+}
+
+.contact-phone {
+  color: #7D6B7A;
+  font-size: 11.5px;
+}
+
+/* Wedding Badge */
+.wedding-pill-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 6px;
+  background: #F4EFE6;
+  border: 1px solid #E5DFD4;
+  color: var(--plum-deep);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Guest Group Tag */
+.group-tag {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  padding: 3px 9px;
+  border-radius: 6px;
+  text-transform: uppercase;
+}
+
+.group-VIP {
+  background: rgba(197, 160, 89, 0.2);
+  color: #8C6D29;
+  border: 1px solid rgba(197, 160, 89, 0.4);
+}
+
+.group-Bride-Family, .group-Groom-Family {
+  background: #F9F0FF;
+  color: #722ED1;
+  border: 1px solid #D3ADF7;
+}
+
+.group-Close-Friends {
+  background: #E6F7FF;
+  color: #096DD9;
+  border: 1px solid #91D5FF;
+}
+
+.group-General, .group-Colleagues {
+  background: #F0EDE8;
+  color: #5C525A;
+  border: 1px solid #DFD9D0;
+}
+
+/* RSVP Status Badges */
+.rsvp-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.rsvp-ATTENDING {
+  background: #F6FFED;
+  color: #389E0D;
+  border: 1px solid #B7EB8F;
+}
+
+.rsvp-PENDING {
+  background: #FFFBE6;
+  color: #D48806;
+  border: 1px solid #FFE58F;
+}
+
+.rsvp-DECLINED {
+  background: #FFF1F0;
+  color: #CF1322;
+  border: 1px solid #FFA39E;
+}
+
+/* CSV Upload / Drag Area */
+.csv-drop-zone {
+  border: 2px dashed rgba(197, 160, 89, 0.45);
+  border-radius: 12px;
+  padding: 24px;
+  text-align: center;
+  background: #FCFAF6;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.csv-drop-zone:hover {
+  background: #F8F4EC;
+  border-color: var(--gold-dark);
+}
+
+.csv-drop-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: rgba(197, 160, 89, 0.15);
+  color: var(--gold-dark);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.csv-paste-textarea {
+  width: 100%;
+  height: 120px;
+  padding: 10px 14px;
+  font-family: var(--mono);
+  font-size: 12px;
+  background: var(--ivory-base);
+  border: 1.5px solid var(--ivory-border);
+  border-radius: 8px;
+  outline: none;
+  resize: vertical;
+}
+
+.csv-paste-textarea:focus {
+  border-color: var(--gold-primary);
+  background: #FFFFFF;
+}
+
+.csv-format-hint {
+  font-size: 12px;
+  color: #7D6B7A;
+  background: #F4EFE6;
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-family: var(--mono);
+}
+
+/* Empty Guests State */
+.empty-guests-state {
+  padding: 48px 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}

@@ -1,0 +1,40 @@
+# Environment files & secrets
+**/.env*
+!**/.env.example
+
+# Dependencies
+**/node_modules/
+
+# Build outputs
+**/dist/
+**/dist-ssr/
+
+# Generated Prisma Client
+backend/generated/
+
+# Editor / IDE directories
+.vscode/
+**/.vscode/
+.idea/
+
+# Logs & temporary files
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+*.tmp
+*.temp
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# Accidental backups or database dumps inside repo (keep prisma/migrations/*.sql)
+*.zip
+*.tar.gz
+*_backup_*.sql
+/*.sql

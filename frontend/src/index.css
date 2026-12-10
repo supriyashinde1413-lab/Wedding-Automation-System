@@ -1,0 +1,59 @@
+:root {
+  /* Sophisticated Luxury Palette: Ivory, Deep Plum, and Gold */
+  --font-serif: 'Cormorant Garamond', Georgia, serif;
+  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
+  /* Ivory hues */
+  --ivory-base: #FAF8F5;
+  --ivory-surface: #FFFFFF;
+  --ivory-muted: #F2EEE5;
+  --ivory-border: #E8E2D5;
+
+  /* Deep Plum hues */
+  --plum-darkest: #1B0718;
+  --plum-deep: #2A0D26;
+  --plum-primary: #3B1235;
+  --plum-light: #521D4A;
+  --plum-text: #220B20;
+  --plum-muted: #6E5A6C;
+
+  /* Gold accents */
+  --gold-primary: #C5A059;
+  --gold-light: #DFC27E;
+  --gold-dark: #9E7D38;
+  --gold-gradient: linear-gradient(135deg, #DFBE7A 0%, #C5A059 50%, #A68038 100%);
+  --gold-glow: rgba(197, 160, 89, 0.25);
+
+  /* Shadows */
+  --shadow-sm: 0 1px 2px rgba(42, 13, 38, 0.04);
+  --shadow-md: 0 6px 16px rgba(42, 13, 38, 0.08);
+  --shadow-lg: 0 16px 36px rgba(42, 13, 38, 0.12);
+  --shadow-gold: 0 8px 24px rgba(197, 160, 89, 0.22);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  min-height: 100%;
+  font-family: var(--font-sans);
+  background-color: var(--ivory-base);
+  color: var(--plum-text);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+#root {
+  width: 100%;
+  min-height: 100vh;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+button, input, select, textarea {
+  font-family: inherit;
+}

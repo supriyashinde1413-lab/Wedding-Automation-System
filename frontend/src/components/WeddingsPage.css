@@ -1,0 +1,560 @@
+/* ========================================================
+   AURA WEDDING SAAS - WEDDINGS MANAGEMENT PAGE STYLING
+   Palette: Deep Plum, Ivory, White, Gold Accents
+   ======================================================== */
+
+.weddings-page-content {
+  padding: 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  max-width: 1440px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+/* Page Header & Actions Bar */
+.weddings-header-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.weddings-header-left {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.weddings-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--gold-dark);
+  font-weight: 700;
+}
+
+.breadcrumb-link {
+  color: var(--gold-dark);
+  cursor: pointer;
+  text-decoration: none;
+  transition: color 0.2s;
+}
+
+.breadcrumb-link:hover {
+  color: var(--plum-primary);
+  text-decoration: underline;
+}
+
+.breadcrumb-separator {
+  opacity: 0.5;
+}
+
+.breadcrumb-current {
+  color: var(--plum-muted);
+}
+
+.weddings-page-title {
+  font-family: var(--font-serif);
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--plum-darkest);
+  line-height: 1.2;
+}
+
+.weddings-page-subtitle {
+  font-size: 13.5px;
+  color: var(--plum-muted);
+}
+
+.create-wedding-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 22px;
+  background: linear-gradient(135deg, #3B1235 0%, #20071C 100%);
+  border: 1px solid rgba(197, 160, 89, 0.4);
+  border-radius: 10px;
+  color: #FAF8F5;
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(42, 13, 38, 0.2);
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.create-wedding-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 22px rgba(42, 13, 38, 0.3), 0 0 14px rgba(197, 160, 89, 0.25);
+  border-color: var(--gold-light);
+}
+
+/* Metrics Bar */
+.weddings-metrics-strip {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.metric-strip-card {
+  flex: 1;
+  min-width: 170px;
+  background: var(--ivory-surface);
+  border: 1px solid var(--ivory-border);
+  border-radius: 12px;
+  padding: 14px 18px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  box-shadow: var(--shadow-sm);
+}
+
+.metric-strip-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: rgba(197, 160, 89, 0.12);
+  color: var(--gold-dark);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.metric-strip-info {
+  display: flex;
+  flex-direction: column;
+}
+
+.metric-strip-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--plum-muted);
+}
+
+.metric-strip-value {
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--plum-darkest);
+  line-height: 1.1;
+}
+
+/* Filters & Search Toolbar */
+.weddings-toolbar-card {
+  background: var(--ivory-surface);
+  border: 1px solid var(--ivory-border);
+  border-radius: 14px;
+  padding: 16px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  box-shadow: var(--shadow-sm);
+}
+
+.toolbar-left-filters {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  flex: 1;
+}
+
+.search-box-large {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 260px;
+  flex: 1;
+}
+
+.search-box-icon {
+  position: absolute;
+  left: 12px;
+  color: #8C788A;
+  pointer-events: none;
+}
+
+.search-input-large {
+  width: 100%;
+  padding: 10px 14px 10px 38px;
+  background: var(--ivory-base);
+  border: 1.5px solid var(--ivory-border);
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--plum-darkest);
+  outline: none;
+  transition: all 0.2s ease;
+}
+
+.search-input-large:focus {
+  border-color: var(--gold-primary);
+  background: #FFFFFF;
+  box-shadow: 0 0 0 3px var(--gold-glow);
+}
+
+/* Status Filter Segmented Buttons */
+.status-filter-pills {
+  display: flex;
+  background: var(--ivory-muted);
+  border: 1px solid var(--ivory-border);
+  border-radius: 10px;
+  padding: 3px;
+  gap: 2px;
+}
+
+.filter-pill-btn {
+  padding: 6px 14px;
+  border: none;
+  background: transparent;
+  color: var(--plum-muted);
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.filter-pill-btn:hover {
+  color: var(--plum-deep);
+}
+
+.filter-pill-btn.active {
+  background: #FFFFFF;
+  color: var(--plum-deep);
+  box-shadow: 0 1px 4px rgba(42, 13, 38, 0.08);
+  font-weight: 700;
+}
+
+/* Table Card Container */
+.weddings-table-card {
+  background: var(--ivory-surface);
+  border: 1px solid var(--ivory-border);
+  border-radius: 14px;
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.table-header-meta {
+  padding: 18px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--ivory-border);
+  background: #FCFAF6;
+}
+
+.results-count-text {
+  font-size: 13px;
+  color: var(--plum-muted);
+}
+
+.results-count-text strong {
+  color: var(--plum-darkest);
+}
+
+/* Table Styling */
+.weddings-main-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.weddings-main-table th {
+  padding: 14px 22px;
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--plum-muted);
+  font-weight: 700;
+  background: #FAF7F2;
+  border-bottom: 1px solid var(--ivory-border);
+}
+
+.weddings-main-table td {
+  padding: 16px 22px;
+  border-bottom: 1px solid var(--ivory-border);
+  font-size: 13.5px;
+  vertical-align: middle;
+}
+
+.weddings-main-table tbody tr {
+  transition: background-color 0.15s ease;
+}
+
+.weddings-main-table tbody tr:hover {
+  background-color: #FAF7F2;
+}
+
+.privacy-badge {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  text-transform: uppercase;
+  background: #F0ECE4;
+  color: #554452;
+}
+
+/* Action Buttons */
+.action-buttons-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.action-btn {
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid transparent;
+  transition: all 0.2s ease;
+}
+
+.action-btn-view {
+  background: var(--ivory-muted);
+  color: var(--plum-deep);
+  border-color: var(--ivory-border);
+}
+
+.action-btn-view:hover {
+  background: #FFFFFF;
+  border-color: var(--gold-primary);
+  color: var(--gold-dark);
+}
+
+.action-btn-edit {
+  background: #F6FFED;
+  color: #389E0D;
+  border-color: #B7EB8F;
+}
+
+.action-btn-edit:hover {
+  background: #389E0D;
+  color: #FFFFFF;
+}
+
+.action-btn-delete {
+  background: #FFF1F0;
+  color: #CF1322;
+  border-color: #FFA39E;
+}
+
+.action-btn-delete:hover {
+  background: #CF1322;
+  color: #FFFFFF;
+}
+
+/* ==================== MODAL OVERLAYS & DIALOGS ==================== */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(20, 5, 18, 0.65);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 100;
+  animation: fadeIn 0.25s ease;
+}
+
+.modal-dialog {
+  background: #FFFFFF;
+  border: 1px solid var(--ivory-border);
+  border-radius: 16px;
+  width: 100%;
+  max-width: 540px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+  animation: modalSlideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.modal-dialog-large {
+  max-width: 640px;
+}
+
+.modal-header {
+  padding: 22px 26px;
+  background: linear-gradient(135deg, #2A0D26 0%, #170514 100%);
+  color: #FAF8F5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid rgba(197, 160, 89, 0.3);
+}
+
+.modal-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.modal-crest-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: rgba(197, 160, 89, 0.2);
+  border: 1px solid rgba(197, 160, 89, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--gold-light);
+}
+
+.modal-title {
+  font-family: var(--font-serif);
+  font-size: 20px;
+  font-weight: 700;
+  color: #FFFDF9;
+}
+
+.modal-subtitle {
+  font-size: 11.5px;
+  color: var(--gold-light);
+  letter-spacing: 0.5px;
+}
+
+.modal-close-icon {
+  background: none;
+  border: none;
+  color: #FAF8F5;
+  opacity: 0.7;
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 6px;
+  transition: opacity 0.2s;
+}
+
+.modal-close-icon:hover {
+  opacity: 1;
+}
+
+.modal-body {
+  padding: 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+.modal-footer {
+  padding: 16px 26px;
+  background: #FCFAF6;
+  border-top: 1px solid var(--ivory-border);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.btn-secondary {
+  padding: 10px 18px;
+  background: var(--ivory-surface);
+  border: 1.5px solid var(--ivory-border);
+  border-radius: 8px;
+  color: var(--plum-text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-secondary:hover {
+  border-color: var(--plum-muted);
+}
+
+.btn-primary {
+  padding: 10px 22px;
+  background: linear-gradient(135deg, #3B1235 0%, #20071C 100%);
+  border: 1px solid rgba(197, 160, 89, 0.4);
+  border-radius: 8px;
+  color: #FAF8F5;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px rgba(42, 13, 38, 0.25);
+  border-color: var(--gold-light);
+}
+
+.btn-danger {
+  padding: 10px 22px;
+  background: #CF1322;
+  border: 1px solid #CF1322;
+  border-radius: 8px;
+  color: #FFFFFF;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-danger:hover {
+  background: #A8071A;
+}
+
+/* Detail Modal Grid */
+.details-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.detail-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.detail-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--plum-muted);
+}
+
+.detail-value {
+  font-size: 14px;
+  color: var(--plum-darkest);
+  font-weight: 600;
+}
+
+.detail-item-full {
+  grid-column: span 2;
+}
+
+@keyframes modalSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}

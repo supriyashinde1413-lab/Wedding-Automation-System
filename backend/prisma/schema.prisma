@@ -1,0 +1,274 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+enum TenantRole {
+  SUPER_ADMIN
+  OWNER
+  COORDINATOR
+}
+
+enum WeddingStatus {
+  DRAFT
+  PLANNING
+  INVITATIONS_STARTED
+  RSVP_IN_PROGRESS
+  WEDDING_IN_PROGRESS
+  COMPLETED
+  ARCHIVED
+}
+
+enum RsvpStatus {
+  PENDING
+  ATTENDING
+  DECLINED
+}
+
+enum EventType {
+  ENGAGEMENT
+  MEHENDI
+  HALDI
+  SANGEET
+  WEDDING
+  RECEPTION
+  OTHER
+}
+
+enum InvitationChannel {
+  EMAIL
+  WHATSAPP
+  SMS
+}
+
+enum InvitationCampaignStatus {
+  DRAFT
+  SCHEDULED
+  SENT
+}
+
+model Tenant {
+  id                  String       @id @default(cuid())
+  name                String
+  slug                String       @unique
+  logoUrl             String?      @db.Text
+  contactEmail        String?
+  contactPhone        String?
+  address             String?      @db.Text
+  websiteUrl          String?
+  brandTagline        String?
+  brandPrimaryColor   String?      @default("#4A0E1C")
+  brandAccentColor    String?      @default("#C59B27")
+  brandFont           String?      @default("Playfair Display")
+  planTier            String       @default("STARTER")
+  subscriptionStatus  String       @default("ACTIVE")
+  maxWeddings         Int          @default(25)
+  maxGuestsPerWedding Int          @default(1000)
+  supportNotes        String?      @db.Text
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+
+  tenantUsers        TenantUser[]
+  weddings           Wedding[]
+  weddingAssignments WeddingAssignment[]
+  invitations        InvitationCampaign[]
+  auditLogs          AuditLog[]
+}
+
+model User {
+  id                 String       @id @default(cuid())
+  email              String       @unique
+  passwordHash       String
+  fullName           String
+  phone              String?
+  isActive           Boolean      @default(true)
+  isPlatformAdmin    Boolean      @default(false)
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  tenantUsers        TenantUser[]
+  weddingAssignments WeddingAssignment[]
+  auditLogs          AuditLog[]
+}
+
+model TenantUser {
+  id        String     @id @default(cuid())
+  tenantId  String
+  userId    String
+  role      TenantRole @default(COORDINATOR)
+  createdAt DateTime   @default(now())
+
+  tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, userId])
+  @@index([tenantId])
+  @@index([userId])
+}
+
+model Wedding {
+  id                  String        @id @default(cuid())
+  tenantId            String
+  title               String
+  slug                String        @unique
+  status              WeddingStatus @default(DRAFT)
+  brideName           String?
+  groomName           String?
+  bridePhoto          String?       @db.Text
+  groomPhoto          String?       @db.Text
+  brideFamily         String?       @db.Text
+  groomFamily         String?       @db.Text
+  weddingDate         DateTime?
+  weddingEndDate      DateTime?
+  description         String?       @db.Text
+  coverImage          String?       @db.Text
+  venueName           String?
+  venueAddress        String?       @db.Text
+  primaryContactName  String?
+  primaryContactPhone String?
+  primaryContactEmail String?
+  theme               String?       @default("ROYAL_MARATHI")
+  primaryColor        String?       @default("#4A0E1C")
+  secondaryColor      String?       @default("#C59B27")
+  fontFamily          String?       @default("Playfair Display")
+  logoUrl             String?       @db.Text
+  privacyMode         String        @default("PUBLIC")
+  accessCode          String?
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+
+  tenant             Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  guests             Guest[]
+  events             Event[]
+  invitations        InvitationCampaign[]
+  assignments        WeddingAssignment[]
+  auditLogs          AuditLog[]
+
+  @@index([tenantId])
+  @@index([tenantId, status])
+}
+
+model WeddingAssignment {
+  id         String   @id @default(cuid())
+  tenantId   String
+  weddingId  String
+  userId     String
+  canMessage Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  tenant     Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  wedding    Wedding  @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([weddingId, userId])
+  @@index([tenantId, userId])
+  @@index([userId])
+}
+
+model PlatformConfig {
+  id                    String   @id @default("default")
+  platformName          String   @default("AURA Wedding SaaS OS")
+  maintenanceMode       Boolean  @default(false)
+  allowSelfRegistration Boolean  @default(true)
+  defaultPlanTier       String   @default("STARTER")
+  supportEmail          String   @default("support@aura-weddings.local")
+  announcementBanner    String?  @db.Text
+  updatedAt             DateTime @updatedAt
+}
+
+model Guest {
+  id          String     @id @default(cuid())
+  weddingId   String
+  fullName    String
+  email       String?
+  phone       String?
+  guestGroup  String     @default("General")
+  rsvpStatus  RsvpStatus @default(PENDING)
+  notes       String?
+  plusOnes    Int        @default(0)
+  dietaryReq  String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  wedding     Wedding    @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+
+  @@index([weddingId])
+  @@index([weddingId, rsvpStatus])
+}
+
+model Event {
+  id          String    @id @default(cuid())
+  weddingId   String
+  name        String
+  eventType   EventType @default(WEDDING)
+  eventDate   DateTime
+  startTime   String?
+  endTime     String?
+  venue       String?
+  address     String?
+  description String?   @db.Text
+  isCompleted Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  wedding     Wedding   @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+
+  @@index([weddingId])
+  @@index([weddingId, eventDate])
+  @@index([weddingId, eventType])
+}
+
+model InvitationCampaign {
+  id          String                   @id @default(cuid())
+  tenantId    String
+  weddingId   String
+  title       String
+  channel     InvitationChannel        @default(EMAIL)
+  subject     String?
+  message     String                   @db.Text
+  targetGroup String                   @default("ALL")
+  status      InvitationCampaignStatus @default(DRAFT)
+  sentCount   Int                      @default(0)
+  openedCount Int                      @default(0)
+  scheduledAt DateTime?
+  sentAt      DateTime?
+  createdAt   DateTime                 @default(now())
+  updatedAt   DateTime                 @updatedAt
+
+  tenant      Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  wedding     Wedding                  @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([weddingId])
+  @@index([tenantId, status])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  tenantId   String
+  weddingId  String?
+  actorId    String?
+  action     String
+  entity     String
+  entityId   String?
+  fromStatus String?
+  toStatus   String?
+  note       String?  @db.Text
+  createdAt  DateTime @default(now())
+
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  wedding   Wedding? @relation(fields: [weddingId], references: [id], onDelete: SetNull)
+  actor     User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId])
+  @@index([weddingId])
+  @@index([actorId])
+}
+
+
+
+
