@@ -37,7 +37,6 @@ async function isActiveSuperAdminRequest(
       isActive: true,
       isPlatformAdmin: true,
       tokenVersion: true,
-      tenantUsers: { select: { role: true } },
     },
   });
 
@@ -45,7 +44,7 @@ async function isActiveSuperAdminRequest(
     return false;
   }
 
-  return user.isPlatformAdmin || user.tenantUsers.some((tu) => tu.role === "SUPER_ADMIN");
+  return Boolean(user.isPlatformAdmin);
 }
 
 /**

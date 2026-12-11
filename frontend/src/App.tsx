@@ -482,6 +482,8 @@ export function App() {
               weddings={weddings}
               logs={logs}
               token={token}
+              activeRole={activeRole}
+              isPlatformAdmin={isPlatformAdmin}
               loadWeddings={loadWeddings}
               loadAuditLogs={loadAuditLogs}
               onWorkspaceRefresh={() => loadWorkspace(token, selectedTenantId)}

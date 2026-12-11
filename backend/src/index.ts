@@ -29,6 +29,7 @@ import {
   requireSuperAdmin,
   requireTenantAccess,
   requireWeddingAccess,
+  resolveNonAdminTenantRole,
 } from "./rbac";
 
 dotenv.config();
@@ -477,15 +478,17 @@ app.post("/auth/login", authRateLimiter, async (req, res) => {
       return res.status(403).json({ message: "Forbidden: Your account has been deactivated" });
     }
 
-    const isSuperAdmin =
-      user.isPlatformAdmin || user.tenantUsers.some((tu) => tu.role === "SUPER_ADMIN");
+    const isSuperAdmin = Boolean(user.isPlatformAdmin);
 
     if (!isSuperAdmin && (await isMaintenanceModeEnabled())) {
       return res.status(503).json({ message: MAINTENANCE_MODE_MESSAGE });
     }
 
     let tenantsPayload = user.tenantUsers.map((tu) =>
-      serializeTenant(tu.tenant, isSuperAdmin ? "SUPER_ADMIN" : tu.role)
+      serializeTenant(
+        tu.tenant,
+        isSuperAdmin ? "SUPER_ADMIN" : resolveNonAdminTenantRole(tu.role)
+      )
     );
 
     if (isSuperAdmin) {
@@ -1252,11 +1255,13 @@ app.get("/me", async (req, res) => {
       return res.status(404).json({ message: "User सापडला नाही" });
     }
 
-    const isSuperAdmin =
-      user.isPlatformAdmin || user.tenantUsers.some((tu) => tu.role === "SUPER_ADMIN");
+    const isSuperAdmin = Boolean(user.isPlatformAdmin);
 
     let tenantsPayload = user.tenantUsers.map((tu) =>
-      serializeTenant(tu.tenant, isSuperAdmin ? "SUPER_ADMIN" : tu.role)
+      serializeTenant(
+        tu.tenant,
+        isSuperAdmin ? "SUPER_ADMIN" : resolveNonAdminTenantRole(tu.role)
+      )
     );
 
     if (isSuperAdmin) {
@@ -1623,13 +1628,15 @@ app.post("/tenants/:id/members", async (req, res) => {
       return res.status(400).json({ message: "सदस्याचा वैध email आवश्यक आहे" });
     }
 
-    const allowedRoles = ["OWNER", "COORDINATOR", "SUPER_ADMIN"] as const;
-    const requestedRole = typeof role === "string" ? role.toUpperCase() : "COORDINATOR";
+    const allowedRoles = ["OWNER", "COORDINATOR"] as const;
+    const requestedRole = typeof role === "string" ? role.trim().toUpperCase() : "COORDINATOR";
+    if (requestedRole === "SUPER_ADMIN") {
+      return res.status(403).json({
+        message: "Forbidden: Platform Super Admin privileges cannot be granted through tenant membership",
+      });
+    }
     if (!allowedRoles.includes(requestedRole as (typeof allowedRoles)[number])) {
       return res.status(400).json({ message: "अवैध team role" });
-    }
-    if (requestedRole === "SUPER_ADMIN" && !callerAccess.isSuperAdmin) {
-      return res.status(403).json({ message: "फक्त SUPER_ADMIN हा role देऊ शकतात" });
     }
 
     const resolvedName =
@@ -1675,22 +1682,15 @@ app.post("/tenants/:id/members", async (req, res) => {
             fullName: resolvedName,
             phone: typeof phone === "string" && phone.trim() ? phone.trim() : null,
             passwordHash: hashPassword(initialPassword),
-            isPlatformAdmin: requestedRole === "SUPER_ADMIN",
+            isPlatformAdmin: false,
           },
         }));
-
-      if (existingUser && requestedRole === "SUPER_ADMIN" && !existingUser.isPlatformAdmin) {
-        await tx.user.update({
-          where: { id: existingUser.id },
-          data: { isPlatformAdmin: true },
-        });
-      }
 
       const membership = await tx.tenantUser.create({
         data: {
           tenantId: id,
           userId: targetUser.id,
-          role: requestedRole as "OWNER" | "COORDINATOR" | "SUPER_ADMIN",
+          role: requestedRole as "OWNER" | "COORDINATOR",
         },
       });
 
@@ -1736,13 +1736,15 @@ app.patch("/tenants/:id/members/:userId", async (req, res) => {
     const callerAccess = await requireTenantAccess(res, auth, id, ["OWNER", "SUPER_ADMIN"]);
     if (!callerAccess) return;
 
-    const allowedRoles = ["OWNER", "COORDINATOR", "SUPER_ADMIN"] as const;
+    const allowedRoles = ["OWNER", "COORDINATOR"] as const;
     const requestedRole = typeof req.body?.role === "string" ? req.body.role.trim().toUpperCase() : "";
+    if (requestedRole === "SUPER_ADMIN") {
+      return res.status(403).json({
+        message: "Forbidden: Platform Super Admin privileges cannot be granted through tenant membership",
+      });
+    }
     if (!allowedRoles.includes(requestedRole as (typeof allowedRoles)[number])) {
       return res.status(400).json({ message: "अवैध team role" });
-    }
-    if (requestedRole === "SUPER_ADMIN" && !callerAccess.isSuperAdmin) {
-      return res.status(403).json({ message: "फक्त SUPER_ADMIN हा role देऊ शकतात" });
     }
 
     const targetMembership = await prisma.tenantUser.findUnique({
@@ -1761,14 +1763,11 @@ app.patch("/tenants/:id/members/:userId", async (req, res) => {
       return res.status(404).json({ message: "टीम सदस्य सापडला नाही" });
     }
 
-    if (
-      (targetMembership.role === "OWNER" || targetMembership.role === "SUPER_ADMIN") &&
-      requestedRole === "COORDINATOR"
-    ) {
+    if (targetMembership.role === "OWNER" && requestedRole === "COORDINATOR") {
       const adminCount = await prisma.tenantUser.count({
         where: {
           tenantId: id,
-          role: { in: ["OWNER", "SUPER_ADMIN"] },
+          role: "OWNER",
         },
       });
       if (adminCount <= 1) {
@@ -1779,7 +1778,7 @@ app.patch("/tenants/:id/members/:userId", async (req, res) => {
     const updated = await prisma.$transaction(async (tx) => {
       const saved = await tx.tenantUser.update({
         where: { id: targetMembership.id },
-        data: { role: requestedRole as "OWNER" | "COORDINATOR" | "SUPER_ADMIN" },
+        data: { role: requestedRole as "OWNER" | "COORDINATOR" },
       });
 
       await tx.auditLog.create({
@@ -1847,11 +1846,11 @@ app.delete("/tenants/:id/members/:userId", async (req, res) => {
       return res.status(404).json({ message: "टीम सदस्य सापडला नाही" });
     }
 
-    if (targetMembership.role === "OWNER" || targetMembership.role === "SUPER_ADMIN") {
+    if (targetMembership.role === "OWNER") {
       const adminCount = await prisma.tenantUser.count({
         where: {
           tenantId: id,
-          role: { in: ["OWNER", "SUPER_ADMIN"] },
+          role: "OWNER",
         },
       });
       if (adminCount <= 1) {
@@ -3440,34 +3439,81 @@ app.patch("/admin/users/:id", async (req, res) => {
     const admin = await requireSuperAdmin(req, res, JWT_SECRET);
     if (!admin) return;
 
-    const target = await prisma.user.findUnique({ where: { id: req.params.id } });
-    if (!target) {
-      return res.status(404).json({ message: "User not found" });
-    }
+    const { isActive, isPlatformAdmin } = req.body ?? {};
+    const targetId = req.params.id;
 
-    if (target.id === admin.id && req.body?.isActive === false) {
+    if (targetId === admin.id && isActive === false) {
       return res.status(400).json({ message: "You cannot deactivate your own Super Admin account" });
     }
 
-    const { isActive, isPlatformAdmin } = req.body ?? {};
-    const updated = await prisma.user.update({
-      where: { id: target.id },
-      data: {
-        ...(typeof isActive === "boolean" ? { isActive } : {}),
-        ...(typeof isPlatformAdmin === "boolean" ? { isPlatformAdmin } : {}),
-      },
-      select: {
-        id: true,
-        email: true,
-        fullName: true,
-        isActive: true,
-        isPlatformAdmin: true,
-      },
+    if (targetId === admin.id && isPlatformAdmin === false) {
+      return res.status(400).json({ message: "You cannot revoke your own Super Admin access" });
+    }
+
+    const outcome = await prisma.$transaction(async (tx) => {
+      const lockedUsers = await tx.$queryRaw<
+        Array<{ id: string; isActive: boolean | number; isPlatformAdmin: boolean | number }>
+      >`
+        SELECT id, isActive, isPlatformAdmin
+        FROM \`User\`
+        WHERE id = ${targetId} OR (isPlatformAdmin = true AND isActive = true)
+        FOR UPDATE
+      `;
+
+      const target = lockedUsers.find((u) => u.id === targetId);
+      if (!target) {
+        return { ok: false as const, errorStatus: 404 as const, message: "User not found" };
+      }
+
+      const targetIsActive = Boolean(target.isActive);
+      const targetIsPlatformAdmin = Boolean(target.isPlatformAdmin);
+      const nextIsActive = typeof isActive === "boolean" ? isActive : targetIsActive;
+      const nextIsPlatformAdmin =
+        typeof isPlatformAdmin === "boolean" ? isPlatformAdmin : targetIsPlatformAdmin;
+
+      if (targetIsActive && targetIsPlatformAdmin && (!nextIsActive || !nextIsPlatformAdmin)) {
+        const activeAdminCount = lockedUsers.filter(
+          (u) => Boolean(u.isActive) && Boolean(u.isPlatformAdmin)
+        ).length;
+        if (activeAdminCount <= 1) {
+          return {
+            ok: false as const,
+            errorStatus: 400 as const,
+            message: "Cannot deactivate or demote the last active platform administrator",
+          };
+        }
+      }
+
+      const shouldRevokeSessions =
+        (typeof isActive === "boolean" && !isActive) ||
+        (typeof isPlatformAdmin === "boolean" && !isPlatformAdmin);
+
+      const updated = await tx.user.update({
+        where: { id: target.id },
+        data: {
+          ...(typeof isActive === "boolean" ? { isActive } : {}),
+          ...(typeof isPlatformAdmin === "boolean" ? { isPlatformAdmin } : {}),
+          ...(shouldRevokeSessions ? { tokenVersion: { increment: 1 } } : {}),
+        },
+        select: {
+          id: true,
+          email: true,
+          fullName: true,
+          isActive: true,
+          isPlatformAdmin: true,
+        },
+      });
+
+      return { ok: true as const, updated };
     });
 
+    if (!outcome.ok) {
+      return res.status(outcome.errorStatus).json({ message: outcome.message });
+    }
+
     return res.json({
-      message: `User "${updated.fullName}" updated`,
-      user: updated,
+      message: `User "${outcome.updated.fullName}" updated`,
+      user: outcome.updated,
     });
   } catch (err) {
     return handleRouteError(res, "Admin update user error", err, "Failed to update user", req);

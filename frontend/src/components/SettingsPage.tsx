@@ -50,6 +50,8 @@ interface SettingsPageProps {
   weddings: Wedding[];
   logs: AuditLog[];
   token: string;
+  activeRole?: string;
+  isPlatformAdmin?: boolean;
   loadWeddings: (token: string, tenantId: string) => Promise<void>;
   loadAuditLogs: (token: string, tenantId: string) => Promise<void>;
   onWorkspaceRefresh?: () => Promise<void>;
@@ -108,6 +110,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   setSelectedTenantId,
   weddings,
   token,
+  activeRole: propActiveRole,
+  isPlatformAdmin = false,
   loadWeddings,
   loadAuditLogs,
   onWorkspaceRefresh,
@@ -149,7 +153,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   const resolvedTenantList = meTenants.length > 0 ? meTenants : (tenants as MeTenantDetail[]);
   const activeTenant = resolvedTenantList.find((t) => t.id === selectedTenantId) || resolvedTenantList[0];
   const activeTenantId = activeTenant?.id || selectedTenantId || "";
-  const activeRole: TeamRole = (activeTenant?.role as TeamRole) || "COORDINATOR";
+  const activeRole: TeamRole = isPlatformAdmin
+    ? "SUPER_ADMIN"
+    : ((propActiveRole as TeamRole) || (activeTenant?.role as TeamRole) || "COORDINATOR");
   const canManageOrgAndTeam = activeRole === "OWNER" || activeRole === "SUPER_ADMIN";
 
   const [orgName, setOrgName] = useState(() => activeTenant?.name || "");
@@ -697,7 +703,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       loadWeddings={loadWeddings}
       loadAuditLogs={loadAuditLogs}
       token={token}
-      isPlatformAdmin={activeRole === "SUPER_ADMIN"}
+      isPlatformAdmin={isPlatformAdmin || activeRole === "SUPER_ADMIN"}
       pageTitle="Settings & Profile"
       breadcrumb="Dashboard / Settings"
     >
@@ -1160,10 +1166,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                         const initials = getInitials(m.name);
                         const isSelf = m.userId === currentUserId;
                         const ownerCount = teamMembers.filter(
-                          (member) => member.role === "OWNER" || member.role === "SUPER_ADMIN"
+                          (member) => member.role === "OWNER"
                         ).length;
                         const isLastOwner =
-                          (m.role === "OWNER" || m.role === "SUPER_ADMIN") && ownerCount <= 1;
+                          m.role === "OWNER" && ownerCount <= 1;
                         return (
                           <tr key={m.id}>
                             <td>
@@ -1189,7 +1195,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                                 <select
                                   className="form-control"
                                   style={{ padding: "4px 8px", fontSize: 12, width: "auto" }}
-                                  value={m.role}
+                                  value={m.role === "SUPER_ADMIN" ? "COORDINATOR" : m.role}
                                   onChange={(e) =>
                                     handleRoleChangeMember(m, e.target.value as TeamRole)
                                   }
@@ -1197,9 +1203,6 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                                 >
                                   <option value="COORDINATOR">Coordinator</option>
                                   <option value="OWNER">Owner</option>
-                                  {activeRole === "SUPER_ADMIN" && (
-                                    <option value="SUPER_ADMIN">Super Admin</option>
-                                  )}
                                 </select>
                               ) : (
                                 <span className={`role-badge role-${m.role.toLowerCase()}`}>
@@ -1521,9 +1524,6 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                     required
                   >
                     <option value="COORDINATOR">🌿 Coordinator (Events & RSVPs)</option>
-                    {activeRole === "SUPER_ADMIN" && (
-                      <option value="SUPER_ADMIN">⚡ Super Admin (Full Suite Access)</option>
-                    )}
                     <option value="OWNER">👑 Owner (Enterprise Manager)</option>
                   </select>
                 </div>
@@ -1572,11 +1572,6 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 {inviteRole === "COORDINATOR" && (
                   <p className="role-desc-text">
                     Coordinators can manage weddings, guests, ceremonial timeline milestones, and update RSVPs. They cannot delete the organization or alter enterprise billing.
-                  </p>
-                )}
-                {inviteRole === "SUPER_ADMIN" && (
-                  <p className="role-desc-text">
-                    Super Admins possess comprehensive administrative access across all client weddings, audit logs, team management, and workspace settings.
                   </p>
                 )}
                 {inviteRole === "OWNER" && (

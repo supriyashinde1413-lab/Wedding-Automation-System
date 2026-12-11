@@ -94,9 +94,6 @@ export async function requireAuth(
       isActive: true,
       isPlatformAdmin: true,
       tokenVersion: true,
-      tenantUsers: {
-        select: { role: true },
-      },
     },
   });
 
@@ -115,17 +112,22 @@ export async function requireAuth(
     return null;
   }
 
-  const hasSuperRole =
-    user.isPlatformAdmin || user.tenantUsers.some((tu) => tu.role === "SUPER_ADMIN");
-
   return {
     id: user.id,
     email: user.email,
     fullName: user.fullName,
     isActive: user.isActive,
-    isPlatformAdmin: hasSuperRole,
+    isPlatformAdmin: Boolean(user.isPlatformAdmin),
     tokenTenantId: tokenCtx.tenantId,
   };
+}
+
+/**
+ * Resolves a non-platform-admin user's tenant role using least privilege.
+ * Any legacy TenantUser SUPER_ADMIN row without User.isPlatformAdmin is downgraded to COORDINATOR.
+ */
+export function resolveNonAdminTenantRole(role: TenantRole): EffectiveRole {
+  return role === "OWNER" ? "OWNER" : "COORDINATOR";
 }
 
 /**
@@ -193,7 +195,7 @@ export async function requireTenantAccess(
     return null;
   }
 
-  const effectiveRole: EffectiveRole = membership.role as TenantRole;
+  const effectiveRole: EffectiveRole = resolveNonAdminTenantRole(membership.role as TenantRole);
   if (allowedRoles && !allowedRoles.includes(effectiveRole)) {
     res.status(403).json({
       message: `Forbidden: Requires one of [${allowedRoles.join(", ")}] role`,
@@ -204,7 +206,7 @@ export async function requireTenantAccess(
   return {
     tenantId,
     role: effectiveRole,
-    isSuperAdmin: effectiveRole === "SUPER_ADMIN",
+    isSuperAdmin: false,
   };
 }
 
