@@ -546,8 +546,43 @@ app.get("/weddings/check-slug", async (req, res) => {
     const auth = await requireAuth(req, res, JWT_SECRET);
     if (!auth) return;
 
+    if (req.query.tenantId !== undefined && typeof req.query.tenantId !== "string") {
+      return res.status(400).json({ message: "Invalid tenantId parameter" });
+    }
+    const resolvedTenantId =
+      req.query.tenantId !== undefined
+        ? req.query.tenantId.trim()
+        : auth.tokenTenantId || "";
+
+    const tenantAccess = await requireTenantAccess(res, auth, resolvedTenantId, [
+      "OWNER",
+      "SUPER_ADMIN",
+    ]);
+    if (!tenantAccess) return;
+
+    let cleanExcludeId: string | undefined = undefined;
+    if (req.query.excludeId !== undefined) {
+      if (typeof req.query.excludeId !== "string" || !req.query.excludeId.trim()) {
+        return res.status(400).json({ message: "Invalid excludeId parameter" });
+      }
+      cleanExcludeId = req.query.excludeId.trim();
+
+      const excludeAccess = await requireWeddingAccess(
+        res,
+        auth,
+        cleanExcludeId,
+        ["OWNER", "SUPER_ADMIN"]
+      );
+      if (!excludeAccess) return;
+
+      if (excludeAccess.tenantId !== tenantAccess.tenantId) {
+        return res.status(403).json({
+          message: "Forbidden: Wedding does not belong to the requested tenant",
+        });
+      }
+    }
+
     const rawSlug = typeof req.query.slug === "string" ? req.query.slug : "";
-    const excludeId = typeof req.query.excludeId === "string" ? req.query.excludeId : undefined;
     const normalizedSlug = normalizeWeddingSlug(rawSlug);
 
     if (!normalizedSlug || normalizedSlug.length < 3 || RESERVED_WEDDING_SLUGS.has(normalizedSlug)) {
@@ -563,7 +598,7 @@ app.get("/weddings/check-slug", async (req, res) => {
       select: { id: true },
     });
 
-    const available = !existing || (excludeId !== undefined && existing.id === excludeId);
+    const available = !existing || (cleanExcludeId !== undefined && existing.id === cleanExcludeId);
     return res.json({ available, normalizedSlug });
   } catch (err) {
     return handleRouteError(res, "Check slug error", err, "Failed to validate wedding slug", req);

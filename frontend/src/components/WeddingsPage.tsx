@@ -209,14 +209,30 @@ export const WeddingsPage: React.FC<WeddingsPageProps> = ({
       setSlugCheckMsg({ ok: false, text: "Enter a custom slug or leave blank for auto-slug." });
       return;
     }
+    const activeTenantId = selectedTenantId || currentTenant?.id || "";
+    if (!activeTenantId) {
+      setSlugCheckMsg({ ok: false, text: "Select a tenant workspace before checking slug availability." });
+      return;
+    }
     try {
-      const qs = new URLSearchParams({ slug: slugInput.trim() });
+      const qs = new URLSearchParams({
+        slug: slugInput.trim(),
+        tenantId: activeTenantId,
+      });
       if (excludeId) qs.set("excludeId", excludeId);
       const res = await fetch(`${API_BASE}/weddings/check-slug?${qs.toString()}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.message || "Validation failed");
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const message =
+          res.status === 401 || res.status === 403
+            ? "You do not have permission to check slug availability for this workspace."
+            : typeof data.message === "string" && data.message.trim()
+              ? data.message
+              : "Validation failed";
+        throw new Error(message);
+      }
       setSlugCheckMsg({
         ok: Boolean(data.available),
         text: data.available
