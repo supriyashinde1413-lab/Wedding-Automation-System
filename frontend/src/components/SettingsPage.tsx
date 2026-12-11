@@ -1388,8 +1388,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
                   <div className="notif-item">
                     <div className="notif-details">
-                      <span className="notif-label">Ceremony Timeline & Venue Updates</span>
-                      <span className="notif-sub">Alerts when coordinators adjust start/end times or venue locations</span>
+                      <span className="notif-label">Ceremony Timeline &amp; Venue Updates</span>
+                      <span className="notif-sub">Alerts when event start/end times or venue locations are updated</span>
                     </div>
                     <label className="switch-toggle">
                       <input

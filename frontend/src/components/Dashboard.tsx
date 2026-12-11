@@ -494,7 +494,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                   type="button"
                                   className="status-dropdown-select"
                                   onClick={() => navigate("/guests")}
-                                  title="Manage guests for assigned weddings"
+                                  title="View guest information for assigned weddings"
                                 >
                                   Assigned Access
                                 </button>

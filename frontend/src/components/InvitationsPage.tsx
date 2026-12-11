@@ -163,8 +163,14 @@ export const InvitationsPage: React.FC<InvitationsPageProps> = ({
     return Boolean(match?.canMessage);
   };
 
-  const canCreateAnyCampaign =
-    isOwnerOrSuper || weddings.some((w) => canMessageWedding(w.id));
+  const messagableWeddings = useMemo(() => {
+    if (isOwnerOrSuper) return weddings;
+    return weddings.filter((w) => {
+      const match = assignedWeddings.find((a) => a.weddingId === w.id);
+      return Boolean(match?.canMessage);
+    });
+  }, [isOwnerOrSuper, weddings, assignedWeddings]);
+  const canCreateAnyCampaign = messagableWeddings.length > 0;
   // Search & Filter State
   const [searchQuery, setSearchQuery] = useState("");
   const [channelFilter, setChannelFilter] = useState<"ALL" | InvitationChannel>("ALL");
@@ -281,11 +287,12 @@ export const InvitationsPage: React.FC<InvitationsPageProps> = ({
     "Together with our families, we cordially invite you to grace our wedding celebration with your love, prayers, and warm presence."
   );
 
-  const effectiveCreateWeddingId = weddings.some((w) => w.id === createWeddingId)
+  const effectiveCreateWeddingId = messagableWeddings.some((w) => w.id === createWeddingId)
     ? createWeddingId
-    : effectiveWeddingFilter !== "ALL"
+    : effectiveWeddingFilter !== "ALL" &&
+        messagableWeddings.some((w) => w.id === effectiveWeddingFilter)
       ? effectiveWeddingFilter
-      : weddings[0]?.id || "";
+      : messagableWeddings[0]?.id || "";
 
   // Live count of matching guests for the Create form selection
   const createMatchingCount = useMemo(() => {
@@ -356,7 +363,11 @@ export const InvitationsPage: React.FC<InvitationsPageProps> = ({
   async function handleCreateCampaign(e: React.FormEvent) {
     e.preventDefault();
     if (!effectiveCreateWeddingId) {
-      setErrorMsg("Please create a wedding before creating an invitation campaign.");
+      setErrorMsg("Please select an authorized wedding before creating an invitation campaign.");
+      return;
+    }
+    if (!canMessageWedding(effectiveCreateWeddingId)) {
+      setErrorMsg("You do not have permission to send invitation campaigns for this wedding.");
       return;
     }
     if (!createTitle.trim() || !createMessage.trim()) {
@@ -612,7 +623,7 @@ export const InvitationsPage: React.FC<InvitationsPageProps> = ({
               <button
                 type="button"
                 className="btn-create-campaign"
-                disabled={weddings.length === 0}
+                disabled={messagableWeddings.length === 0}
                 onClick={() => setShowCreateModal(true)}
               >
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -1280,7 +1291,7 @@ export const InvitationsPage: React.FC<InvitationsPageProps> = ({
                     onChange={(e) => setCreateWeddingId(e.target.value)}
                     required
                   >
-                    {weddings.map((w) => (
+                    {messagableWeddings.map((w) => (
                       <option key={w.id} value={w.id}>
                         {w.title} ({w.brideName || "Bride"} &amp; {w.groomName || "Groom"})
                       </option>
@@ -1445,7 +1456,7 @@ export const InvitationsPage: React.FC<InvitationsPageProps> = ({
                     value={editWeddingId}
                     onChange={(e) => setEditWeddingId(e.target.value)}
                   >
-                    {weddings.map((w) => (
+                    {messagableWeddings.map((w) => (
                       <option key={w.id} value={w.id}>
                         {w.title}
                       </option>

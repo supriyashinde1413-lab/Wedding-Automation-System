@@ -936,6 +936,25 @@ export const PublicWeddingHome: React.FC<PublicWeddingHomeProps> = ({
     }
   };
 
+  const getRsvpServerErrorMessage = (status: number, serverMessage: unknown): string => {
+    const cleanServerMessage =
+      typeof serverMessage === "string" && serverMessage.trim() ? serverMessage.trim() : "";
+
+    if (status === 403) {
+      return cleanServerMessage || "RSVPs are currently restricted or closed for this wedding.";
+    }
+    if (status === 404) {
+      return "This wedding celebration could not be found or is no longer accepting RSVPs.";
+    }
+    if (status === 429) {
+      return cleanServerMessage || "Too many RSVP attempts. Please wait a moment and try again.";
+    }
+    if (status >= 500) {
+      return "We could not submit your RSVP right now due to a temporary server issue. Please try again shortly.";
+    }
+    return cleanServerMessage || t.rsvp.errorFallback;
+  };
+
   const handleRsvpSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!rsvpFullName.trim() || rsvpSubmitting) return;
@@ -957,9 +976,13 @@ export const PublicWeddingHome: React.FC<PublicWeddingHomeProps> = ({
     const targetSlug = slug || activeWedding?.slug;
 
     if (!targetSlug) {
-      saveRsvpOfflineBackup(rsvpPayload);
-      setRsvpSubmitMode("fallback");
-      setRsvpSubmitted(true);
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        saveRsvpOfflineBackup(rsvpPayload);
+        setRsvpSubmitMode("fallback");
+        setRsvpSubmitted(true);
+      } else {
+        setRsvpError("Please open a specific wedding invitation link to submit your RSVP.");
+      }
       setRsvpSubmitting(false);
       return;
     }
@@ -981,17 +1004,9 @@ export const PublicWeddingHome: React.FC<PublicWeddingHomeProps> = ({
       }
 
       const data = await res.json().catch(() => ({}));
-      if (res.status === 400) {
-        setRsvpError(data?.message || t.rsvp.errorFallback);
-        return;
-      }
-
-      // Server rejected with 404/403/5xx -> save offline backup cleanly
-      saveRsvpOfflineBackup({ ...rsvpPayload, targetSlug });
-      setRsvpSubmitMode("fallback");
-      setRsvpSubmitted(true);
+      setRsvpError(getRsvpServerErrorMessage(res.status, data?.message));
     } catch {
-      // Network/offline error -> fall back to localStorage backup
+      // Genuine network/offline error before an HTTP response was received -> save offline backup
       saveRsvpOfflineBackup({ ...rsvpPayload, targetSlug });
       setRsvpSubmitMode("fallback");
       setRsvpSubmitted(true);
