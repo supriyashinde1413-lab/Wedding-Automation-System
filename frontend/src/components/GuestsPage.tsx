@@ -3,8 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { AppLayout } from "./AppLayout";
 import type { TenantInfo, Wedding, AuditLog } from "./Dashboard";
 import "./GuestsPage.css";
-
-const API_BASE = "http://localhost:4000";
+import { API_BASE } from "../config";
 
 export interface GuestItem {
   id: string;

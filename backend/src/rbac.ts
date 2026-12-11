@@ -9,6 +9,7 @@ export interface AuthTokenPayload {
   userId: string;
   email: string;
   tenantId: string | null;
+  tokenVersion: number;
 }
 
 export interface AuthUser {
@@ -49,13 +50,20 @@ export function getAuthContext(
     const rawToken = authHeader.slice(7).trim();
     const decoded = jwt.verify(rawToken, jwtSecret) as jwt.JwtPayload &
       Partial<AuthTokenPayload>;
-    if (!decoded?.userId || !decoded?.email) {
+    if (
+      !decoded?.userId ||
+      !decoded?.email ||
+      typeof decoded.tokenVersion !== "number" ||
+      !Number.isInteger(decoded.tokenVersion) ||
+      decoded.tokenVersion < 0
+    ) {
       return null;
     }
     return {
       userId: decoded.userId,
       email: decoded.email,
       tenantId: decoded.tenantId ?? null,
+      tokenVersion: decoded.tokenVersion,
     };
   } catch {
     return null;
@@ -85,6 +93,7 @@ export async function requireAuth(
       fullName: true,
       isActive: true,
       isPlatformAdmin: true,
+      tokenVersion: true,
       tenantUsers: {
         select: { role: true },
       },
@@ -93,6 +102,11 @@ export async function requireAuth(
 
   if (!user) {
     res.status(401).json({ message: "Unauthorized: User account not found" });
+    return null;
+  }
+
+  if (user.tokenVersion !== tokenCtx.tokenVersion) {
+    res.status(401).json({ message: "Unauthorized: Token has been revoked or expired" });
     return null;
   }
 

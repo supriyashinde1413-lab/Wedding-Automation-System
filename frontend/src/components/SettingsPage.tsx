@@ -2,8 +2,7 @@ import React, { useEffect, useState } from "react";
 import { AppLayout } from "./AppLayout";
 import type { TenantInfo, Wedding, AuditLog } from "./Dashboard";
 import "./SettingsPage.css";
-
-const API_BASE = "http://localhost:4000";
+import { API_BASE } from "../config";
 
 export type TeamRole = "OWNER" | "COORDINATOR" | "SUPER_ADMIN";
 

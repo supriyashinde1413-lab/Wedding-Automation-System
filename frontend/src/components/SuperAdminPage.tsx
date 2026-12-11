@@ -1,8 +1,7 @@
 import React, { useEffect, useState, useCallback } from "react";
 import { AppLayout } from "./AppLayout";
 import type { TenantInfo } from "./Dashboard";
-
-const API_BASE = "http://localhost:4000";
+import { API_BASE } from "../config";
 
 interface AdminAnalytics {
   tenantCount: number;

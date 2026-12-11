@@ -19,8 +19,7 @@ import {
 } from "./publicWeddingMedia";
 import { InvitationCardDeck, type DeckCardImage } from "./InvitationCardDeck";
 import { Floating3DPetals } from "./Floating3DPetals";
-
-const API_BASE = "http://localhost:4000";
+import { API_BASE } from "../config";
 const LANGUAGE_STORAGE_KEY = "pwh_language";
 const CEREMONY_ORDER: CeremonyKey[] = ["haldi", "mehendi", "sangeet", "wedding"];
 

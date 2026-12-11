@@ -1,9 +1,27 @@
 import express from "express";
 import cors from "cors";
+import helmet from "helmet";
+import rateLimit from "express-rate-limit";
 import dotenv from "dotenv";
 import crypto from "crypto";
 import jwt from "jsonwebtoken";
 import { prisma } from "./prisma";
+import { globalErrorHandler, handleRouteError, logServerError } from "./errorHandler";
+import {
+  sanitizeStoredHttpUrl,
+  validateOptionalHttpUrl,
+  validateUrlFields,
+} from "./urlValidation";
+import {
+  createMaintenanceMiddleware,
+  isMaintenanceModeEnabled,
+  MAINTENANCE_MODE_MESSAGE,
+} from "./maintenance";
+import {
+  GuestLimitExceededError,
+  WeddingNotFoundInTxError,
+  reserveGuestCapacityInTx,
+} from "./limits";
 import {
   type AuthTokenPayload,
   getPermittedWeddingIds,
@@ -15,12 +33,123 @@ import {
 
 dotenv.config();
 
-const app = express();
-app.use(cors());
-app.use(express.json());
+const isProduction = process.env.NODE_ENV === "production";
+const KNOWN_INSECURE_JWT_SECRETS = new Set([
+  "aura-wedding-dev-secret-change-in-production",
+  "dev-secret",
+  "secret",
+  "changeme",
+]);
+
+function resolveJwtSecret(): string {
+  const configured = (process.env.JWT_SECRET || "").trim();
+
+  if (isProduction) {
+    if (!configured || KNOWN_INSECURE_JWT_SECRETS.has(configured) || configured.length < 32) {
+      console.error(
+        "FATAL: Missing or insecure JWT_SECRET in production. Provide a unique secret of at least 32 characters."
+      );
+      process.exit(1);
+    }
+    return configured;
+  }
+
+  if (configured) {
+    if (KNOWN_INSECURE_JWT_SECRETS.has(configured)) {
+      console.warn(
+        "[WARN] JWT_SECRET uses a known development-only fallback value. Replace it before deploying."
+      );
+    }
+    return configured;
+  }
+
+  console.warn(
+    "[WARN] JWT_SECRET is not set in environment; generating an ephemeral development-only secret for this process."
+  );
+  return crypto.randomBytes(32).toString("hex");
+}
+
+function resolveAllowedCorsOrigins(): string[] {
+  const raw = (process.env.CORS_ORIGINS || "").trim();
+  const parsed = raw
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
+  if (parsed.some((origin) => origin === "*" || origin.includes("*"))) {
+    console.error("FATAL: Wildcard '*' is not allowed in CORS_ORIGINS.");
+    process.exit(1);
+  }
+
+  if (parsed.length > 0) {
+    return parsed;
+  }
+
+  return isProduction ? [] : ["http://localhost:5173", "http://127.0.0.1:5173"];
+}
 
 const PORT = process.env.PORT || 4000;
-const JWT_SECRET = process.env.JWT_SECRET || "aura-wedding-dev-secret-change-in-production";
+const JWT_SECRET = resolveJwtSecret();
+const ALLOWED_CORS_ORIGINS = resolveAllowedCorsOrigins();
+
+const app = express();
+app.disable("x-powered-by");
+app.use(
+  helmet({
+    contentSecurityPolicy: false,
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+  })
+);
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin) {
+        return callback(null, true);
+      }
+      if (ALLOWED_CORS_ORIGINS.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error("CORS origin denied"));
+    },
+    methods: ["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+  })
+);
+app.use(
+  (err: Error, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (err && err.message === "CORS origin denied") {
+      return res.status(403).json({ message: "Forbidden: CORS origin not allowed" });
+    }
+    return next(err);
+  }
+);
+app.use(express.json());
+app.use(createMaintenanceMiddleware(JWT_SECRET));
+
+// Direct Node/Express deployment (no reverse proxy configured) — keep default trust proxy (false).
+const authRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: "Too many authentication requests. Please wait a few minutes and try again." },
+});
+
+const publicApiRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 120,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: "Too many public website requests. Please try again shortly." },
+});
+
+const publicRsvpRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 15,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: "Too many RSVP submissions. Please wait a few minutes before trying again." },
+});
 
 const VALID_WEDDING_STATUSES = [
   "DRAFT",
@@ -89,9 +218,9 @@ function serializeTenant(
     role,
     contactEmail: tenant.contactEmail,
     contactPhone: tenant.contactPhone,
-    logoUrl: tenant.logoUrl,
+    logoUrl: sanitizeStoredHttpUrl(tenant.logoUrl),
     address: tenant.address,
-    websiteUrl: tenant.websiteUrl,
+    websiteUrl: sanitizeStoredHttpUrl(tenant.websiteUrl),
     brandTagline: tenant.brandTagline,
     brandPrimaryColor: tenant.brandPrimaryColor,
     brandAccentColor: tenant.brandAccentColor,
@@ -119,6 +248,39 @@ function signAuthToken(payload: AuthTokenPayload): string {
   return jwt.sign(payload, JWT_SECRET, { expiresIn: "24h" });
 }
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const HEX_REGEX = /^[0-9a-fA-F]+$/;
+const MAX_EMAIL_LENGTH = 191;
+const MIN_PASSWORD_LENGTH = 8;
+const MAX_PASSWORD_LENGTH = 128;
+
+function normalizeEmail(email: unknown): string {
+  return typeof email === "string" ? email.trim().toLowerCase() : "";
+}
+
+function isValidEmail(email: string): boolean {
+  return email.length > 0 && email.length <= MAX_EMAIL_LENGTH && EMAIL_REGEX.test(email);
+}
+
+function validateNewPassword(password: unknown): string | null {
+  if (typeof password !== "string" || password.length === 0) {
+    return "Password आवश्यक आहे";
+  }
+  if (password.trim().length === 0) {
+    return "Password फक्त रिकाम्या जागा (spaces) असू शकत नाही";
+  }
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    return "Password किमान 8 अक्षरांचा असावा (Password must be at least 8 characters)";
+  }
+  if (password.length > MAX_PASSWORD_LENGTH) {
+    return "Password जास्तीत जास्त 128 अक्षरांचा असावा (Password must be at most 128 characters)";
+  }
+  if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+    return "Password मध्ये किमान 1 अक्षर आणि 1 अंक असणे आवश्यक आहे";
+  }
+  return null;
+}
+
 function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16).toString("hex");
   const hash = crypto.scryptSync(password, salt, 64).toString("hex");
@@ -126,13 +288,38 @@ function hashPassword(password: string): string {
 }
 
 function verifyPassword(password: string, storedHash: string): boolean {
-  const [salt, originalHash] = storedHash.split(":");
-  if (!salt || !originalHash) return false;
-  const computedHash = crypto.scryptSync(password, salt, 64).toString("hex");
-  return crypto.timingSafeEqual(
-    Buffer.from(originalHash, "hex"),
-    Buffer.from(computedHash, "hex")
-  );
+  if (
+    typeof password !== "string" ||
+    typeof storedHash !== "string" ||
+    password.length === 0 ||
+    password.length > MAX_PASSWORD_LENGTH
+  ) {
+    return false;
+  }
+
+  const parts = storedHash.split(":");
+  if (parts.length !== 2) return false;
+
+  const [salt, originalHash] = parts;
+  if (!salt || !originalHash || originalHash.length % 2 !== 0 || !HEX_REGEX.test(originalHash)) {
+    return false;
+  }
+
+  try {
+    const originalBuffer = Buffer.from(originalHash, "hex");
+    if (originalBuffer.length !== 64) {
+      return false;
+    }
+
+    const computedBuffer = crypto.scryptSync(password, salt, 64);
+    if (originalBuffer.length !== computedBuffer.length) {
+      return false;
+    }
+
+    return crypto.timingSafeEqual(originalBuffer, computedBuffer);
+  } catch {
+    return false;
+  }
 }
 
 app.get("/", (_req, res) => {
@@ -143,16 +330,17 @@ app.get("/", (_req, res) => {
   });
 });
 
-app.get("/health", async (_req, res) => {
+app.get("/health", async (req, res) => {
   try {
     await prisma.$queryRaw`SELECT 1`;
     res.json({ status: "ok", db: "connected", message: "Backend server is running" });
   } catch (err) {
-    res.status(500).json({ status: "error", db: "disconnected", error: String(err) });
+    logServerError("Health check error", err, req);
+    res.status(500).json({ status: "error", db: "disconnected", message: "Service unavailable" });
   }
 });
 
-app.post("/auth/register", async (req, res) => {
+app.post("/auth/register", authRateLimiter, async (req, res) => {
   try {
     const platformConfig = await prisma.platformConfig.findUnique({
       where: { id: "default" },
@@ -163,12 +351,22 @@ app.post("/auth/register", async (req, res) => {
       });
     }
 
-    const { fullName, name, email, password, companyName, tenantName, phone } = req.body;
-    const normalizedEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
-    const resolvedFullName = (fullName || name || normalizedEmail.split("@")[0] || "").trim();
+    const { fullName, name, email, password, companyName, tenantName, phone } = req.body ?? {};
+    const normalizedEmail = normalizeEmail(email);
+    const rawName = typeof fullName === "string" ? fullName : typeof name === "string" ? name : "";
+    const resolvedFullName = (rawName || normalizedEmail.split("@")[0] || "").trim();
 
     if (!normalizedEmail || !password || !resolvedFullName) {
       return res.status(400).json({ message: "Full name, email आणि password आवश्यक आहेत" });
+    }
+
+    if (!isValidEmail(normalizedEmail)) {
+      return res.status(400).json({ message: "कृपया वैध email पत्ता प्रविष्ट करा" });
+    }
+
+    const passwordError = validateNewPassword(password);
+    if (passwordError) {
+      return res.status(400).json({ message: passwordError });
     }
 
     const existingUser = await prisma.user.findUnique({ where: { email: normalizedEmail } });
@@ -230,6 +428,7 @@ app.post("/auth/register", async (req, res) => {
       userId: result.user.id,
       email: result.user.email,
       tenantId: result.tenant.id,
+      tokenVersion: result.user.tokenVersion,
     });
 
     return res.status(201).json({
@@ -246,17 +445,16 @@ app.post("/auth/register", async (req, res) => {
       tenants: [serializeTenant(result.tenant, result.membership.role)],
     });
   } catch (err) {
-    console.error("Register error:", err);
-    return res.status(500).json({ message: "Register करताना error आला", error: String(err) });
+    return handleRouteError(res, "Register error", err, "Register करताना error आला", req);
   }
 });
 
-app.post("/auth/login", async (req, res) => {
+app.post("/auth/login", authRateLimiter, async (req, res) => {
   try {
-    const { email, password } = req.body;
-    const normalizedEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
+    const { email, password } = req.body ?? {};
+    const normalizedEmail = normalizeEmail(email);
 
-    if (!normalizedEmail || !password) {
+    if (!normalizedEmail || typeof password !== "string" || !password) {
       return res.status(400).json({ message: "Email आणि password आवश्यक आहेत" });
     }
 
@@ -282,6 +480,10 @@ app.post("/auth/login", async (req, res) => {
     const isSuperAdmin =
       user.isPlatformAdmin || user.tenantUsers.some((tu) => tu.role === "SUPER_ADMIN");
 
+    if (!isSuperAdmin && (await isMaintenanceModeEnabled())) {
+      return res.status(503).json({ message: MAINTENANCE_MODE_MESSAGE });
+    }
+
     let tenantsPayload = user.tenantUsers.map((tu) =>
       serializeTenant(tu.tenant, isSuperAdmin ? "SUPER_ADMIN" : tu.role)
     );
@@ -297,6 +499,7 @@ app.post("/auth/login", async (req, res) => {
       userId: user.id,
       email: user.email,
       tenantId: tenantsPayload[0]?.id ?? null,
+      tokenVersion: user.tokenVersion,
     });
 
     return res.json({
@@ -311,8 +514,27 @@ app.post("/auth/login", async (req, res) => {
       tenants: tenantsPayload,
     });
   } catch (err) {
-    console.error("Login error:", err);
-    return res.status(500).json({ message: "Login करताना error आला", error: String(err) });
+    return handleRouteError(res, "Login error", err, "Login करताना error आला", req);
+  }
+});
+
+// Revokes all active JWT sessions for the authenticated user across all devices
+// by incrementing User.tokenVersion in the database.
+app.post("/auth/logout", async (req, res) => {
+  try {
+    const auth = await requireAuth(req, res, JWT_SECRET);
+    if (!auth) return;
+
+    await prisma.user.update({
+      where: { id: auth.id },
+      data: {
+        tokenVersion: { increment: 1 },
+      },
+    });
+
+    return res.json({ message: "लॉगआउट यशस्वी झाले" });
+  } catch (err) {
+    return handleRouteError(res, "Logout error", err, "Logout करताना error आला", req);
   }
 });
 
@@ -341,8 +563,7 @@ app.get("/weddings/check-slug", async (req, res) => {
     const available = !existing || (excludeId !== undefined && existing.id === excludeId);
     return res.json({ available, normalizedSlug });
   } catch (err) {
-    console.error("Check slug error:", err);
-    return res.status(500).json({ message: "Failed to validate wedding slug", error: String(err) });
+    return handleRouteError(res, "Check slug error", err, "Failed to validate wedding slug", req);
   }
 });
 
@@ -447,6 +668,16 @@ app.post("/weddings", async (req, res) => {
       finalSlug = `${slugBase || "wedding"}-${Date.now().toString().slice(-4)}`;
     }
 
+    const weddingUrlCheck = validateUrlFields({
+      bridePhoto: { raw: bridePhoto, label: "Bride photo URL" },
+      groomPhoto: { raw: groomPhoto, label: "Groom photo URL" },
+      coverImage: { raw: coverImage, label: "Cover image URL" },
+      logoUrl: { raw: logoUrl, label: "Wedding logo URL" },
+    });
+    if (!weddingUrlCheck.ok) {
+      return res.status(400).json({ message: weddingUrlCheck.error });
+    }
+
     const wedding = await prisma.$transaction(async (tx) => {
       const created = await tx.wedding.create({
         data: {
@@ -456,14 +687,14 @@ app.post("/weddings", async (req, res) => {
           status: initialStatus,
           brideName: cleanOptionalText(brideName),
           groomName: cleanOptionalText(groomName),
-          bridePhoto: cleanOptionalText(bridePhoto),
-          groomPhoto: cleanOptionalText(groomPhoto),
+          bridePhoto: weddingUrlCheck.values.bridePhoto,
+          groomPhoto: weddingUrlCheck.values.groomPhoto,
           brideFamily: cleanOptionalText(brideFamily),
           groomFamily: cleanOptionalText(groomFamily),
           weddingDate: cleanOptionalDate(weddingDate),
           weddingEndDate: cleanOptionalDate(weddingEndDate),
           description: cleanOptionalText(description),
-          coverImage: cleanOptionalText(coverImage),
+          coverImage: weddingUrlCheck.values.coverImage,
           venueName: cleanOptionalText(venueName),
           venueAddress: cleanOptionalText(venueAddress),
           primaryContactName: cleanOptionalText(primaryContactName),
@@ -473,7 +704,7 @@ app.post("/weddings", async (req, res) => {
           primaryColor: cleanOptionalText(primaryColor) || "#4A0E1C",
           secondaryColor: cleanOptionalText(secondaryColor) || "#C59B27",
           fontFamily: cleanOptionalText(fontFamily) || "Playfair Display",
-          logoUrl: cleanOptionalText(logoUrl),
+          logoUrl: weddingUrlCheck.values.logoUrl,
           privacyMode: privacyMode ? String(privacyMode) : "PUBLIC",
           accessCode: cleanOptionalText(accessCode),
         },
@@ -501,8 +732,7 @@ app.post("/weddings", async (req, res) => {
       wedding,
     });
   } catch (err) {
-    console.error("Create wedding error:", err);
-    return res.status(500).json({ message: "Wedding तयार करताना error आला", error: String(err) });
+    return handleRouteError(res, "Create wedding error", err, "Wedding तयार करताना error आला", req);
   }
 });
 
@@ -547,8 +777,7 @@ app.get("/weddings", async (req, res) => {
       weddings,
     });
   } catch (err) {
-    console.error("List weddings error:", err);
-    return res.status(500).json({ message: "Weddings आणताना error आला", error: String(err) });
+    return handleRouteError(res, "List weddings error", err, "Weddings आणताना error आला", req);
   }
 });
 
@@ -575,8 +804,7 @@ app.get("/weddings/:id", async (req, res) => {
 
     return res.json({ wedding, canMessage: access.canMessage, role: access.role });
   } catch (err) {
-    console.error("Get wedding error:", err);
-    return res.status(500).json({ message: "Wedding आणताना error आला", error: String(err) });
+    return handleRouteError(res, "Get wedding error", err, "Wedding आणताना error आला", req);
   }
 });
 
@@ -664,6 +892,16 @@ app.patch("/weddings/:id", async (req, res) => {
       nextSlug = normalized;
     }
 
+    const weddingUrlCheck = validateUrlFields({
+      bridePhoto: { raw: bridePhoto, label: "Bride photo URL" },
+      groomPhoto: { raw: groomPhoto, label: "Groom photo URL" },
+      coverImage: { raw: coverImage, label: "Cover image URL" },
+      logoUrl: { raw: logoUrl, label: "Wedding logo URL" },
+    });
+    if (!weddingUrlCheck.ok) {
+      return res.status(400).json({ message: weddingUrlCheck.error });
+    }
+
     const statusChanged = nextStatus !== undefined && nextStatus !== existing.status;
 
     const updated = await prisma.$transaction(async (tx) => {
@@ -675,8 +913,8 @@ app.patch("/weddings/:id", async (req, res) => {
           ...(nextStatus !== undefined ? { status: nextStatus } : {}),
           ...(brideName !== undefined ? { brideName: cleanOptionalText(brideName) } : {}),
           ...(groomName !== undefined ? { groomName: cleanOptionalText(groomName) } : {}),
-          ...(bridePhoto !== undefined ? { bridePhoto: cleanOptionalText(bridePhoto) } : {}),
-          ...(groomPhoto !== undefined ? { groomPhoto: cleanOptionalText(groomPhoto) } : {}),
+          ...(bridePhoto !== undefined ? { bridePhoto: weddingUrlCheck.values.bridePhoto } : {}),
+          ...(groomPhoto !== undefined ? { groomPhoto: weddingUrlCheck.values.groomPhoto } : {}),
           ...(brideFamily !== undefined ? { brideFamily: cleanOptionalText(brideFamily) } : {}),
           ...(groomFamily !== undefined ? { groomFamily: cleanOptionalText(groomFamily) } : {}),
           ...(weddingDate !== undefined ? { weddingDate: cleanOptionalDate(weddingDate) } : {}),
@@ -684,7 +922,7 @@ app.patch("/weddings/:id", async (req, res) => {
             ? { weddingEndDate: cleanOptionalDate(weddingEndDate) }
             : {}),
           ...(description !== undefined ? { description: cleanOptionalText(description) } : {}),
-          ...(coverImage !== undefined ? { coverImage: cleanOptionalText(coverImage) } : {}),
+          ...(coverImage !== undefined ? { coverImage: weddingUrlCheck.values.coverImage } : {}),
           ...(venueName !== undefined ? { venueName: cleanOptionalText(venueName) } : {}),
           ...(venueAddress !== undefined ? { venueAddress: cleanOptionalText(venueAddress) } : {}),
           ...(primaryContactName !== undefined
@@ -706,7 +944,7 @@ app.patch("/weddings/:id", async (req, res) => {
           ...(fontFamily !== undefined
             ? { fontFamily: cleanOptionalText(fontFamily) || "Playfair Display" }
             : {}),
-          ...(logoUrl !== undefined ? { logoUrl: cleanOptionalText(logoUrl) } : {}),
+          ...(logoUrl !== undefined ? { logoUrl: weddingUrlCheck.values.logoUrl } : {}),
           ...(privacyMode !== undefined ? { privacyMode: String(privacyMode) } : {}),
           ...(accessCode !== undefined ? { accessCode: cleanOptionalText(accessCode) } : {}),
         },
@@ -736,8 +974,7 @@ app.patch("/weddings/:id", async (req, res) => {
       wedding: updated,
     });
   } catch (err) {
-    console.error("Update wedding error:", err);
-    return res.status(500).json({ message: "Wedding अपडेट करताना error आला", error: String(err) });
+    return handleRouteError(res, "Update wedding error", err, "Wedding अपडेट करताना error आला", req);
   }
 });
 
@@ -796,8 +1033,7 @@ app.patch("/weddings/:id/status", async (req, res) => {
       wedding: updated,
     });
   } catch (err) {
-    console.error("Update wedding status error:", err);
-    return res.status(500).json({ message: "Failed to update wedding status", error: String(err) });
+    return handleRouteError(res, "Update wedding status error", err, "Failed to update wedding status", req);
   }
 });
 
@@ -829,8 +1065,7 @@ app.get("/weddings/:id/audit-logs", async (req, res) => {
       logs,
     });
   } catch (err) {
-    console.error("Get wedding audit logs error:", err);
-    return res.status(500).json({ message: "Failed to load wedding audit history", error: String(err) });
+    return handleRouteError(res, "Get wedding audit logs error", err, "Failed to load wedding audit history", req);
   }
 });
 
@@ -857,8 +1092,7 @@ app.get("/weddings/:id/assignments", async (req, res) => {
 
     return res.json({ assignments });
   } catch (err) {
-    console.error("List wedding assignments error:", err);
-    return res.status(500).json({ message: "Wedding assignments आणताना error आला", error: String(err) });
+    return handleRouteError(res, "List wedding assignments error", err, "Wedding assignments आणताना error आला", req);
   }
 });
 
@@ -934,8 +1168,7 @@ app.post("/weddings/:id/assignments", async (req, res) => {
       assignment,
     });
   } catch (err) {
-    console.error("Assign coordinator error:", err);
-    return res.status(500).json({ message: "Coordinator नियुक्त करताना error आला", error: String(err) });
+    return handleRouteError(res, "Assign coordinator error", err, "Coordinator नियुक्त करताना error आला", req);
   }
 });
 
@@ -981,8 +1214,7 @@ app.delete("/weddings/:id/assignments/:userId", async (req, res) => {
       removedUserId: req.params.userId,
     });
   } catch (err) {
-    console.error("Remove wedding assignment error:", err);
-    return res.status(500).json({ message: "Assignment काढताना error आला", error: String(err) });
+    return handleRouteError(res, "Remove wedding assignment error", err, "Assignment काढताना error आला", req);
   }
 });
 
@@ -1048,8 +1280,7 @@ app.get("/me", async (req, res) => {
       assignedWeddings: user.weddingAssignments,
     });
   } catch (err) {
-    console.error("Get me error:", err);
-    return res.status(500).json({ message: "Profile आणताना error आला", error: String(err) });
+    return handleRouteError(res, "Get me error", err, "Profile आणताना error आला", req);
   }
 });
 
@@ -1095,9 +1326,9 @@ app.patch("/me", async (req, res) => {
     }
 
     if (email !== undefined) {
-      const normalizedEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
-      if (!normalizedEmail || !normalizedEmail.includes("@")) {
-        return res.status(400).json({ message: "वैध email आवश्यक आहे" });
+      const normalizedEmail = normalizeEmail(email);
+      if (!isValidEmail(normalizedEmail)) {
+        return res.status(400).json({ message: "कृपया वैध email पत्ता प्रविष्ट करा" });
       }
       const existing = await prisma.user.findUnique({ where: { email: normalizedEmail } });
       if (existing && existing.id !== auth.id) {
@@ -1145,23 +1376,23 @@ app.patch("/me", async (req, res) => {
       user: updatedUser,
     });
   } catch (err) {
-    console.error("Update me error:", err);
-    return res.status(500).json({ message: "Profile update करताना error आला", error: String(err) });
+    return handleRouteError(res, "Update me error", err, "Profile update करताना error आला", req);
   }
 });
 
-app.patch("/me/password", async (req, res) => {
+app.patch("/me/password", authRateLimiter, async (req, res) => {
   try {
     const auth = await requireAuth(req, res, JWT_SECRET);
     if (!auth) return;
 
-    const { currentPassword, newPassword, tenantId } = req.body;
-    if (!currentPassword || !newPassword) {
+    const { currentPassword, newPassword, tenantId } = req.body ?? {};
+    if (typeof currentPassword !== "string" || !currentPassword || !newPassword) {
       return res.status(400).json({ message: "Current password आणि new password दोन्ही आवश्यक आहेत" });
     }
 
-    if (typeof newPassword !== "string" || newPassword.length < 8) {
-      return res.status(400).json({ message: "नवीन password किमान 8 अक्षरांचा असावा" });
+    const passwordError = validateNewPassword(newPassword);
+    if (passwordError) {
+      return res.status(400).json({ message: passwordError });
     }
 
     const user = await prisma.user.findUnique({
@@ -1173,36 +1404,40 @@ app.patch("/me/password", async (req, res) => {
       return res.status(404).json({ message: "User खाते सापडले नाही" });
     }
 
-    if (!verifyPassword(String(currentPassword), user.passwordHash)) {
+    if (!verifyPassword(currentPassword, user.passwordHash)) {
       return res.status(400).json({ message: "सध्याचा (current) password चुकीचा आहे" });
     }
 
     const newHash = hashPassword(newPassword);
-    await prisma.user.update({
-      where: { id: auth.id },
-      data: { passwordHash: newHash },
-    });
-
-    const auditTenantId = await resolveAuditTenantId(
-      auth.id,
-      typeof tenantId === "string" ? tenantId : auth.tokenTenantId
-    );
-    if (auditTenantId) {
-      await prisma.auditLog.create({
+    await prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: auth.id },
         data: {
-          tenantId: auditTenantId,
-          actorId: auth.id,
-          action: "PASSWORD_UPDATED",
-          entity: "User",
-          entityId: auth.id,
+          passwordHash: newHash,
+          tokenVersion: { increment: 1 },
         },
       });
-    }
+
+      const auditTenantId = await resolveAuditTenantId(
+        auth.id,
+        typeof tenantId === "string" ? tenantId : auth.tokenTenantId
+      );
+      if (auditTenantId) {
+        await tx.auditLog.create({
+          data: {
+            tenantId: auditTenantId,
+            actorId: auth.id,
+            action: "PASSWORD_UPDATED",
+            entity: "User",
+            entityId: auth.id,
+          },
+        });
+      }
+    });
 
     return res.json({ message: "Password यशस्वीरित्या बदलला आहे" });
   } catch (err) {
-    console.error("Update password error:", err);
-    return res.status(500).json({ message: "Password बदलताना error आला", error: String(err) });
+    return handleRouteError(res, "Update password error", err, "Password बदलताना error आला", req);
   }
 });
 
@@ -1259,7 +1494,11 @@ app.patch("/tenants/:id", async (req, res) => {
     }
 
     if (logoUrl !== undefined) {
-      updateData.logoUrl = cleanOptionalText(logoUrl);
+      const logoCheck = validateOptionalHttpUrl(logoUrl, "Workspace logo URL");
+      if (!logoCheck.ok) {
+        return res.status(400).json({ message: logoCheck.error });
+      }
+      updateData.logoUrl = logoCheck.value;
     }
 
     if (address !== undefined) {
@@ -1267,7 +1506,13 @@ app.patch("/tenants/:id", async (req, res) => {
     }
 
     if (websiteUrl !== undefined) {
-      updateData.websiteUrl = cleanOptionalText(websiteUrl);
+      const websiteCheck = validateOptionalHttpUrl(websiteUrl, "Agency website URL", {
+        maxLength: 191,
+      });
+      if (!websiteCheck.ok) {
+        return res.status(400).json({ message: websiteCheck.error });
+      }
+      updateData.websiteUrl = websiteCheck.value;
     }
 
     if (brandTagline !== undefined) {
@@ -1310,8 +1555,7 @@ app.patch("/tenants/:id", async (req, res) => {
       tenant: serializeTenant(updatedTenant, tenantAccess.role),
     });
   } catch (err) {
-    console.error("Update tenant error:", err);
-    return res.status(500).json({ message: "Organization माहिती update करताना error आला", error: String(err) });
+    return handleRouteError(res, "Update tenant error", err, "Organization माहिती update करताना error आला", req);
   }
 });
 
@@ -1360,8 +1604,7 @@ app.get("/tenants/:id/members", async (req, res) => {
       })),
     });
   } catch (err) {
-    console.error("List team members error:", err);
-    return res.status(500).json({ message: "टीम यादी आणताना error आला", error: String(err) });
+    return handleRouteError(res, "List team members error", err, "टीम यादी आणताना error आला", req);
   }
 });
 
@@ -1375,8 +1618,8 @@ app.post("/tenants/:id/members", async (req, res) => {
     if (!callerAccess) return;
 
     const { fullName, email, role, password, phone } = req.body;
-    const normalizedEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
-    if (!normalizedEmail || !normalizedEmail.includes("@")) {
+    const normalizedEmail = normalizeEmail(email);
+    if (!isValidEmail(normalizedEmail)) {
       return res.status(400).json({ message: "सदस्याचा वैध email आवश्यक आहे" });
     }
 
@@ -1412,10 +1655,16 @@ app.post("/tenants/:id/members", async (req, res) => {
       }
     }
 
-    const initialPassword =
-      typeof password === "string" && password.length >= 8
-        ? password
-        : crypto.randomBytes(12).toString("hex");
+    let initialPassword: string;
+    if (password !== undefined && password !== null && password !== "") {
+      const passwordError = validateNewPassword(password);
+      if (passwordError) {
+        return res.status(400).json({ message: passwordError });
+      }
+      initialPassword = password;
+    } else {
+      initialPassword = crypto.randomBytes(12).toString("hex");
+    }
 
     const created = await prisma.$transaction(async (tx) => {
       const targetUser =
@@ -1474,8 +1723,7 @@ app.post("/tenants/:id/members", async (req, res) => {
       },
     });
   } catch (err) {
-    console.error("Add team member error:", err);
-    return res.status(500).json({ message: "टीम सदस्य जोडताना error आला", error: String(err) });
+    return handleRouteError(res, "Add team member error", err, "टीम सदस्य जोडताना error आला", req);
   }
 });
 
@@ -1564,8 +1812,7 @@ app.patch("/tenants/:id/members/:userId", async (req, res) => {
       },
     });
   } catch (err) {
-    console.error("Update member role error:", err);
-    return res.status(500).json({ message: "Team member role update करताना error आला", error: String(err) });
+    return handleRouteError(res, "Update member role error", err, "Team member role update करताना error आला", req);
   }
 });
 
@@ -1637,8 +1884,7 @@ app.delete("/tenants/:id/members/:userId", async (req, res) => {
       removedUserId: userId,
     });
   } catch (err) {
-    console.error("Remove team member error:", err);
-    return res.status(500).json({ message: "टीम सदस्य काढताना error आला", error: String(err) });
+    return handleRouteError(res, "Remove team member error", err, "टीम सदस्य काढताना error आला", req);
   }
 });
 
@@ -1674,8 +1920,7 @@ app.delete("/weddings/:id", async (req, res) => {
       deletedId: access.wedding.id,
     });
   } catch (err) {
-    console.error("Delete wedding error:", err);
-    return res.status(500).json({ message: "Wedding हटवताना error आला", error: String(err) });
+    return handleRouteError(res, "Delete wedding error", err, "Wedding हटवताना error आला", req);
   }
 });
 
@@ -1725,8 +1970,7 @@ app.get("/audit-logs", async (req, res) => {
       logs,
     });
   } catch (err) {
-    console.error("Get audit logs error:", err);
-    return res.status(500).json({ message: "Audit logs आणताना error आला", error: String(err) });
+    return handleRouteError(res, "Get audit logs error", err, "Audit logs आणताना error आला", req);
   }
 });
 
@@ -1783,8 +2027,7 @@ app.get("/guests", async (req, res) => {
 
     return res.json({ count: guests.length, guests });
   } catch (err) {
-    console.error("Get guests error:", err);
-    return res.status(500).json({ message: "Failed to load guests", error: String(err) });
+    return handleRouteError(res, "Get guests error", err, "Failed to load guests", req);
   }
 });
 
@@ -1803,6 +2046,8 @@ app.post("/guests", async (req, res) => {
     if (!access) return;
 
     const guest = await prisma.$transaction(async (tx) => {
+      await reserveGuestCapacityInTx(tx, access.wedding.id, 1);
+
       const created = await tx.guest.create({
         data: {
           weddingId: access.wedding.id,
@@ -1840,8 +2085,10 @@ app.post("/guests", async (req, res) => {
       guest,
     });
   } catch (err) {
-    console.error("Create guest error:", err);
-    return res.status(500).json({ message: "Failed to create guest", error: String(err) });
+    if (err instanceof GuestLimitExceededError || err instanceof WeddingNotFoundInTxError) {
+      return res.status(err.status).json({ message: err.message });
+    }
+    return handleRouteError(res, "Create guest error", err, "Failed to create guest", req);
   }
 });
 
@@ -1880,6 +2127,8 @@ app.post("/guests/bulk", async (req, res) => {
     }
 
     const created = await prisma.$transaction(async (tx) => {
+      await reserveGuestCapacityInTx(tx, access.wedding.id, validGuests.length);
+
       const results = [];
       for (const item of validGuests) {
         const guestRec = await tx.guest.create({
@@ -1912,8 +2161,10 @@ app.post("/guests/bulk", async (req, res) => {
       guests: created,
     });
   } catch (err) {
-    console.error("Bulk import guests error:", err);
-    return res.status(500).json({ message: "Failed to import guests", error: String(err) });
+    if (err instanceof GuestLimitExceededError || err instanceof WeddingNotFoundInTxError) {
+      return res.status(err.status).json({ message: err.message });
+    }
+    return handleRouteError(res, "Bulk import guests error", err, "Failed to import guests", req);
   }
 });
 
@@ -1935,7 +2186,8 @@ app.patch("/guests/:id", async (req, res) => {
 
     const { fullName, email, phone, guestGroup, rsvpStatus, plusOnes, notes, dietaryReq, weddingId } = req.body;
 
-    if (weddingId !== undefined && weddingId !== guest.weddingId) {
+    const isMovingWedding = weddingId !== undefined && weddingId !== guest.weddingId;
+    if (isMovingWedding) {
       const targetAccess = await requireWeddingAccess(res, auth, String(weddingId));
       if (!targetAccess) return;
       if (targetAccess.tenantId !== access.tenantId) {
@@ -1946,6 +2198,10 @@ app.patch("/guests/:id", async (req, res) => {
     }
 
     const updated = await prisma.$transaction(async (tx) => {
+      if (isMovingWedding) {
+        await reserveGuestCapacityInTx(tx, String(weddingId), 1);
+      }
+
       const saved = await tx.guest.update({
         where: { id: guest.id },
         data: {
@@ -1984,8 +2240,10 @@ app.patch("/guests/:id", async (req, res) => {
       guest: updated,
     });
   } catch (err) {
-    console.error("Update guest error:", err);
-    return res.status(500).json({ message: "Failed to update guest", error: String(err) });
+    if (err instanceof GuestLimitExceededError || err instanceof WeddingNotFoundInTxError) {
+      return res.status(err.status).json({ message: err.message });
+    }
+    return handleRouteError(res, "Update guest error", err, "Failed to update guest", req);
   }
 });
 
@@ -2026,8 +2284,7 @@ app.delete("/guests/:id", async (req, res) => {
 
     return res.json({ message: "Guest removed from roster successfully" });
   } catch (err) {
-    console.error("Delete guest error:", err);
-    return res.status(500).json({ message: "Failed to delete guest", error: String(err) });
+    return handleRouteError(res, "Delete guest error", err, "Failed to delete guest", req);
   }
 });
 
@@ -2113,8 +2370,7 @@ app.get("/events", async (req, res) => {
       events,
     });
   } catch (err) {
-    console.error("List events error:", err);
-    return res.status(500).json({ message: "Failed to list events", error: String(err) });
+    return handleRouteError(res, "List events error", err, "Failed to list events", req);
   }
 });
 
@@ -2174,8 +2430,7 @@ app.post("/events", async (req, res) => {
       event: created,
     });
   } catch (err) {
-    console.error("Create event error:", err);
-    return res.status(500).json({ message: "Failed to create event", error: String(err) });
+    return handleRouteError(res, "Create event error", err, "Failed to create event", req);
   }
 });
 
@@ -2253,8 +2508,7 @@ app.patch("/events/:id", async (req, res) => {
       event: updated,
     });
   } catch (err) {
-    console.error("Update event error:", err);
-    return res.status(500).json({ message: "Failed to update event", error: String(err) });
+    return handleRouteError(res, "Update event error", err, "Failed to update event", req);
   }
 });
 
@@ -2295,8 +2549,7 @@ app.delete("/events/:id", async (req, res) => {
 
     return res.json({ message: "Event removed successfully" });
   } catch (err) {
-    console.error("Delete event error:", err);
-    return res.status(500).json({ message: "Failed to delete event", error: String(err) });
+    return handleRouteError(res, "Delete event error", err, "Failed to delete event", req);
   }
 });
 
@@ -2408,8 +2661,7 @@ app.get("/invitations", async (req, res) => {
       campaigns: enriched,
     });
   } catch (err) {
-    console.error("List invitations error:", err);
-    return res.status(500).json({ message: "Failed to load invitation campaigns", error: String(err) });
+    return handleRouteError(res, "List invitations error", err, "Failed to load invitation campaigns", req);
   }
 });
 
@@ -2516,8 +2768,7 @@ app.post("/invitations", async (req, res) => {
       campaign: result,
     });
   } catch (err) {
-    console.error("Create invitation error:", err);
-    return res.status(500).json({ message: "Failed to create invitation campaign", error: String(err) });
+    return handleRouteError(res, "Create invitation error", err, "Failed to create invitation campaign", req);
   }
 });
 
@@ -2670,8 +2921,7 @@ app.patch("/invitations/:id", async (req, res) => {
       campaign: result,
     });
   } catch (err) {
-    console.error("Update invitation error:", err);
-    return res.status(500).json({ message: "Failed to update invitation campaign", error: String(err) });
+    return handleRouteError(res, "Update invitation error", err, "Failed to update invitation campaign", req);
   }
 });
 
@@ -2711,8 +2961,7 @@ app.delete("/invitations/:id", async (req, res) => {
 
     return res.json({ message: "Invitation campaign deleted successfully" });
   } catch (err) {
-    console.error("Delete invitation error:", err);
-    return res.status(500).json({ message: "Failed to delete invitation campaign", error: String(err) });
+    return handleRouteError(res, "Delete invitation error", err, "Failed to delete invitation campaign", req);
   }
 });
 
@@ -2732,7 +2981,7 @@ const PUBLIC_EVENT_SELECT = {
   description: true,
 } as const;
 
-app.get("/public/weddings/:slug", async (req, res) => {
+app.get("/public/weddings/:slug", publicApiRateLimiter, async (req, res) => {
   try {
     const slug = String(req.params.slug || "").trim();
     if (!slug) {
@@ -2794,15 +3043,15 @@ app.get("/public/weddings/:slug", async (req, res) => {
         slug: wedding.slug,
         brideName: wedding.brideName,
         groomName: wedding.groomName,
-        bridePhoto: wedding.bridePhoto,
-        groomPhoto: wedding.groomPhoto,
+        bridePhoto: sanitizeStoredHttpUrl(wedding.bridePhoto),
+        groomPhoto: sanitizeStoredHttpUrl(wedding.groomPhoto),
         brideFamily: wedding.brideFamily,
         groomFamily: wedding.groomFamily,
         weddingDate: wedding.weddingDate,
         weddingEndDate: wedding.weddingEndDate,
         description: wedding.description,
         status: wedding.status,
-        coverImage: wedding.coverImage,
+        coverImage: sanitizeStoredHttpUrl(wedding.coverImage),
         venue: wedding.venueName,
         venueName: wedding.venueName,
         venueLocation: wedding.venueAddress,
@@ -2814,19 +3063,21 @@ app.get("/public/weddings/:slug", async (req, res) => {
         primaryColor: wedding.primaryColor,
         secondaryColor: wedding.secondaryColor,
         fontFamily: wedding.fontFamily,
-        logoUrl: wedding.logoUrl || wedding.tenant?.logoUrl || null,
+        logoUrl:
+          sanitizeStoredHttpUrl(wedding.logoUrl) ||
+          sanitizeStoredHttpUrl(wedding.tenant?.logoUrl) ||
+          null,
         organizationName: wedding.tenant?.name || null,
         organizationTagline: wedding.tenant?.brandTagline || null,
         events: wedding.events,
       },
     });
   } catch (err) {
-    console.error("Get public wedding error:", err);
-    return res.status(500).json({ message: "Failed to load public wedding", error: String(err) });
+    return handleRouteError(res, "Get public wedding error", err, "Failed to load public wedding", req);
   }
 });
 
-app.post("/public/weddings/:slug/rsvp", async (req, res) => {
+app.post("/public/weddings/:slug/rsvp", publicRsvpRateLimiter, async (req, res) => {
   try {
     const slug = String(req.params.slug || "").trim();
     if (!slug) {
@@ -2914,6 +3165,8 @@ app.post("/public/weddings/:slug/rsvp", async (req, res) => {
     const cleanNotes = rawNotes ? rawNotes.slice(0, 191) : null;
 
     const createdGuest = await prisma.$transaction(async (tx) => {
+      await reserveGuestCapacityInTx(tx, wedding.id, 1);
+
       const guest = await tx.guest.create({
         data: {
           weddingId: wedding.id,
@@ -2954,8 +3207,10 @@ app.post("/public/weddings/:slug/rsvp", async (req, res) => {
       rsvp: createdGuest,
     });
   } catch (err) {
-    console.error("Submit public RSVP error:", err);
-    return res.status(500).json({ message: "Failed to save RSVP", error: String(err) });
+    if (err instanceof GuestLimitExceededError || err instanceof WeddingNotFoundInTxError) {
+      return res.status(err.status).json({ message: err.message });
+    }
+    return handleRouteError(res, "Submit public RSVP error", err, "Failed to save RSVP", req);
   }
 });
 
@@ -3056,8 +3311,7 @@ app.get("/admin/overview", async (req, res) => {
       config,
     });
   } catch (err) {
-    console.error("Admin overview error:", err);
-    return res.status(500).json({ message: "Failed to load admin overview", error: String(err) });
+    return handleRouteError(res, "Admin overview error", err, "Failed to load admin overview", req);
   }
 });
 
@@ -3096,8 +3350,7 @@ app.get("/admin/tenants", async (req, res) => {
       })),
     });
   } catch (err) {
-    console.error("Admin list tenants error:", err);
-    return res.status(500).json({ message: "Failed to list tenants", error: String(err) });
+    return handleRouteError(res, "Admin list tenants error", err, "Failed to list tenants", req);
   }
 });
 
@@ -3149,8 +3402,7 @@ app.patch("/admin/tenants/:id", async (req, res) => {
       tenant: updated,
     });
   } catch (err) {
-    console.error("Admin update tenant error:", err);
-    return res.status(500).json({ message: "Failed to update tenant subscription", error: String(err) });
+    return handleRouteError(res, "Admin update tenant error", err, "Failed to update tenant subscription", req);
   }
 });
 
@@ -3179,8 +3431,7 @@ app.get("/admin/users", async (req, res) => {
 
     return res.json({ users });
   } catch (err) {
-    console.error("Admin list users error:", err);
-    return res.status(500).json({ message: "Failed to list platform users", error: String(err) });
+    return handleRouteError(res, "Admin list users error", err, "Failed to list platform users", req);
   }
 });
 
@@ -3219,8 +3470,7 @@ app.patch("/admin/users/:id", async (req, res) => {
       user: updated,
     });
   } catch (err) {
-    console.error("Admin update user error:", err);
-    return res.status(500).json({ message: "Failed to update user", error: String(err) });
+    return handleRouteError(res, "Admin update user error", err, "Failed to update user", req);
   }
 });
 
@@ -3237,8 +3487,7 @@ app.get("/admin/config", async (req, res) => {
 
     return res.json({ config });
   } catch (err) {
-    console.error("Admin get config error:", err);
-    return res.status(500).json({ message: "Failed to fetch platform config", error: String(err) });
+    return handleRouteError(res, "Admin get config error", err, "Failed to fetch platform config", req);
   }
 });
 
@@ -3289,10 +3538,11 @@ app.patch("/admin/config", async (req, res) => {
       config,
     });
   } catch (err) {
-    console.error("Admin update config error:", err);
-    return res.status(500).json({ message: "Failed to update platform config", error: String(err) });
+    return handleRouteError(res, "Admin update config error", err, "Failed to update platform config", req);
   }
 });
+
+app.use(globalErrorHandler);
 
 app.listen(PORT, () => {
   console.log(`Server running on http://localhost:${PORT}`);

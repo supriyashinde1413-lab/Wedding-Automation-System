@@ -2,8 +2,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import { AppLayout } from "./AppLayout";
 import type { TenantInfo, Wedding, AuditLog } from "./Dashboard";
 import "./RsvpPage.css";
-
-const API_BASE = "http://localhost:4000";
+import { API_BASE } from "../config";
 
 export type RsvpStatus = "ATTENDING" | "DECLINED" | "PENDING";
 export type MealType = "TRADITIONAL_VEG" | "JAIN_VEG" | "NON_VEG" | "VEGAN" | "GLUTEN_FREE";

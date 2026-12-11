@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Routes, Route, Navigate, useNavigate } from "react-router-dom";
 import { LoginPage } from "./components/LoginPage";
 import { Dashboard, type TenantInfo, type Wedding, type AuditLog } from "./components/Dashboard";
@@ -10,8 +10,7 @@ import { RsvpPage } from "./components/RsvpPage";
 import { SettingsPage } from "./components/SettingsPage";
 import { SuperAdminPage } from "./components/SuperAdminPage";
 import { PublicWeddingHome } from "./components/PublicWeddingHome";
-
-const API_BASE = "http://localhost:4000";
+import { API_BASE } from "./config";
 
 export interface AssignedWeddingPermission {
   weddingId: string;
@@ -21,9 +20,10 @@ export interface AssignedWeddingPermission {
 
 export function App() {
   const navigate = useNavigate();
+  const isLoggingOutRef = useRef(false);
   const [token, setToken] = useState<string>(() => localStorage.getItem("ws_token") || "");
-  const [email, setEmail] = useState("rohan@example.com");
-  const [password, setPassword] = useState("Password123");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
   const [tenantName, setTenantName] = useState("");
   const [isRegister, setIsRegister] = useState(false);
@@ -139,6 +139,7 @@ export function App() {
 
       localStorage.setItem("ws_token", data.token);
       setToken(data.token);
+      setPassword("");
       setStatusMsg(data.message || "यशस्वी");
       navigate("/dashboard");
     } catch (err) {
@@ -223,15 +224,35 @@ export function App() {
     }
   }
 
-  function handleLogout() {
-    localStorage.removeItem("ws_token");
-    setToken("");
-    setIsPlatformAdmin(false);
-    setAssignedWeddings([]);
-    setWeddings([]);
-    setLogs([]);
-    setStatusMsg("");
-    navigate("/login");
+  async function handleLogout() {
+    if (isLoggingOutRef.current) return;
+    isLoggingOutRef.current = true;
+
+    const activeToken = token || localStorage.getItem("ws_token") || "";
+    try {
+      if (activeToken) {
+        await fetch(`${API_BASE}/auth/logout`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${activeToken}` },
+        });
+      }
+    } catch {
+      // Clear local session even if the backend logout request fails.
+    } finally {
+      localStorage.removeItem("ws_token");
+      setToken("");
+      setTenants([]);
+      setSelectedTenantId("");
+      setIsPlatformAdmin(false);
+      setAssignedWeddings([]);
+      setWeddings([]);
+      setLogs([]);
+      setStatusMsg("");
+      setErrorMsg("");
+      setPassword("");
+      isLoggingOutRef.current = false;
+      navigate("/login");
+    }
   }
 
   const currentTenant = tenants.find((t) => t.id === selectedTenantId) || tenants[0];

@@ -4,8 +4,7 @@ import { AppLayout } from "./AppLayout";
 import { WEDDING_LIFECYCLE_STAGES, getWeddingStatusLabel } from "./weddingLifecycle";
 import type { TenantInfo, Wedding, AuditLog } from "./Dashboard";
 import "./WeddingsPage.css";
-
-const API_BASE = "http://localhost:4000";
+import { API_BASE } from "../config";
 
 interface WeddingProfileFormState {
   title: string;

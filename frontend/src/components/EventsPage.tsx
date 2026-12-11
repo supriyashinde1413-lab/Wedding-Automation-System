@@ -2,8 +2,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import { AppLayout } from "./AppLayout";
 import type { TenantInfo, Wedding, AuditLog } from "./Dashboard";
 import "./EventsPage.css";
-
-const API_BASE = "http://localhost:4000";
+import { API_BASE } from "../config";
 
 export type EventType =
   | "ENGAGEMENT"
