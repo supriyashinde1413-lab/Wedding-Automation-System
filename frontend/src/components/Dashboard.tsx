@@ -348,7 +348,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   Coordinator Workspace (Assigned Weddings Only)
                 </h2>
                 <p className="card-main-desc" style={{ margin: 0 }}>
-                  You can view and manage guest rosters, RSVPs, and permitted invitations for weddings assigned to you. Billing, team members, and wedding setup are restricted to Owners.
+                  You can view guest rosters, track RSVPs, and perform permitted communication tasks for weddings assigned to you. Wedding setup, guest editing, team members, and settings are restricted to Owners.
                 </p>
               </div>
             </div>

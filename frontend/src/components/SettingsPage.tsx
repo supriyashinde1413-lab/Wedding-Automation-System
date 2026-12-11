@@ -1571,7 +1571,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 <div className="role-desc-header">Role Privileges:</div>
                 {inviteRole === "COORDINATOR" && (
                   <p className="role-desc-text">
-                    Coordinators can manage weddings, guests, ceremonial timeline milestones, and update RSVPs. They cannot delete the organization or alter enterprise billing.
+                    Coordinators can access assigned weddings, view guest and RSVP information, and perform permitted communication tasks. They cannot create or edit weddings, modify guests, or manage organization settings.
                   </p>
                 )}
                 {inviteRole === "OWNER" && (

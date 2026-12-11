@@ -219,7 +219,8 @@ export const RsvpPage: React.FC<RsvpPageProps> = ({
 }) => {
   const currentTenant = tenants.find((t) => t.id === selectedTenantId) || tenants[0];
   const resolvedRole = activeRole || currentTenant?.role || "COORDINATOR";
-  const canDeleteRsvp = resolvedRole === "OWNER" || resolvedRole === "SUPER_ADMIN";
+  const canManageRsvps =
+    isPlatformAdmin || resolvedRole === "OWNER" || resolvedRole === "SUPER_ADMIN";
   // Filters & Search
   const [searchQuery, setSearchQuery] = useState("");
   const [weddingFilter, setWeddingFilter] = useState("ALL");
@@ -709,18 +710,20 @@ export const RsvpPage: React.FC<RsvpPageProps> = ({
               <span>Export Roster CSV</span>
             </button>
 
-            <button
-              type="button"
-              className="btn-create-rsvp"
-              onClick={() => setShowAddModal(true)}
-              disabled={weddings.length === 0}
-            >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <line x1="12" y1="5" x2="12" y2="19" />
-                <line x1="5" y1="12" x2="19" y2="12" />
-              </svg>
-              <span>+ Record Manual RSVP</span>
-            </button>
+            {canManageRsvps && (
+              <button
+                type="button"
+                className="btn-create-rsvp"
+                onClick={() => setShowAddModal(true)}
+                disabled={weddings.length === 0}
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <line x1="12" y1="5" x2="12" y2="19" />
+                  <line x1="5" y1="12" x2="19" y2="12" />
+                </svg>
+                <span>+ Record Manual RSVP</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -1048,9 +1051,11 @@ export const RsvpPage: React.FC<RsvpPageProps> = ({
               <p>
                 {responses.length === 0
                   ? "No guests or public RSVPs have been recorded for this selection yet."
-                  : "No guest responses match your current filter criteria. Adjust your search or record a manual RSVP."}
+                  : canManageRsvps
+                    ? "No guest responses match your current filter criteria. Adjust your search or record a manual RSVP."
+                    : "No guest responses match your current filter criteria. Adjust your search to view assigned wedding RSVPs."}
               </p>
-              {weddings.length > 0 && (
+              {canManageRsvps && weddings.length > 0 && (
                 <button
                   type="button"
                   className="btn-create-rsvp"
@@ -1131,19 +1136,27 @@ export const RsvpPage: React.FC<RsvpPageProps> = ({
 
                         <td>
                           <div className="status-changer-cell">
-                            <select
-                              className={`status-select-btn status-select-${statusKey}`}
-                              value={r.rsvpStatus}
-                              disabled={saving}
-                              onChange={(e) =>
-                                handleQuickStatusChange(r.id, e.target.value as RsvpStatus)
-                              }
-                              title="Click to update status"
-                            >
-                              <option value="ATTENDING">✓ Attending</option>
-                              <option value="PENDING">⏳ Pending</option>
-                              <option value="DECLINED">✕ Declined</option>
-                            </select>
+                            {canManageRsvps ? (
+                              <select
+                                className={`status-select-btn status-select-${statusKey}`}
+                                value={r.rsvpStatus}
+                                disabled={saving}
+                                onChange={(e) =>
+                                  handleQuickStatusChange(r.id, e.target.value as RsvpStatus)
+                                }
+                                title="Click to update status"
+                              >
+                                <option value="ATTENDING">✓ Attending</option>
+                                <option value="PENDING">⏳ Pending</option>
+                                <option value="DECLINED">✕ Declined</option>
+                              </select>
+                            ) : (
+                              <span className={`status-select-btn status-select-${statusKey}`} style={{ display: "inline-flex", alignItems: "center", cursor: "default" }}>
+                                {r.rsvpStatus === "ATTENDING" && "✓ Attending"}
+                                {r.rsvpStatus === "PENDING" && "⏳ Pending"}
+                                {r.rsvpStatus === "DECLINED" && "✕ Declined"}
+                              </span>
+                            )}
                           </div>
                         </td>
 
@@ -1170,30 +1183,32 @@ export const RsvpPage: React.FC<RsvpPageProps> = ({
                               <span>Details</span>
                             </button>
 
-                            <button
-                              type="button"
-                              className="action-icon-btn"
-                              onClick={() => openEditModal(r)}
-                              title="Edit RSVP"
-                            >
-                              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                <path d="M12 20h9" />
-                                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
-                              </svg>
-                            </button>
+                            {canManageRsvps && (
+                              <>
+                                <button
+                                  type="button"
+                                  className="action-icon-btn"
+                                  onClick={() => openEditModal(r)}
+                                  title="Edit RSVP"
+                                >
+                                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                    <path d="M12 20h9" />
+                                    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+                                  </svg>
+                                </button>
 
-                            {canDeleteRsvp && (
-                              <button
-                                type="button"
-                                className="action-icon-btn delete-btn"
-                                onClick={() => setDeletingRsvp(r)}
-                                title="Remove RSVP Record"
-                              >
-                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                  <polyline points="3 6 5 6 21 6" />
-                                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-                                </svg>
-                              </button>
+                                <button
+                                  type="button"
+                                  className="action-icon-btn delete-btn"
+                                  onClick={() => setDeletingRsvp(r)}
+                                  title="Remove RSVP Record"
+                                >
+                                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                    <polyline points="3 6 5 6 21 6" />
+                                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                                  </svg>
+                                </button>
+                              </>
                             )}
                           </div>
                         </td>
@@ -1284,35 +1299,37 @@ export const RsvpPage: React.FC<RsvpPageProps> = ({
                 </div>
               )}
 
-              <div className="details-quick-actions">
-                <span className="quick-actions-lbl">Quick Update Status:</span>
-                <div className="quick-btns-row">
-                  <button
-                    type="button"
-                    disabled={saving}
-                    className={`btn-override ${viewingRsvp.rsvpStatus === "ATTENDING" ? "active-confirmed" : ""}`}
-                    onClick={() => handleQuickStatusChange(viewingRsvp.id, "ATTENDING")}
-                  >
-                    ✓ Mark Attending
-                  </button>
-                  <button
-                    type="button"
-                    disabled={saving}
-                    className={`btn-override ${viewingRsvp.rsvpStatus === "DECLINED" ? "active-declined" : ""}`}
-                    onClick={() => handleQuickStatusChange(viewingRsvp.id, "DECLINED")}
-                  >
-                    ✕ Mark Declined
-                  </button>
-                  <button
-                    type="button"
-                    disabled={saving}
-                    className={`btn-override ${viewingRsvp.rsvpStatus === "PENDING" ? "active-pending" : ""}`}
-                    onClick={() => handleQuickStatusChange(viewingRsvp.id, "PENDING")}
-                  >
-                    ⏳ Mark Pending
-                  </button>
+              {canManageRsvps && (
+                <div className="details-quick-actions">
+                  <span className="quick-actions-lbl">Quick Update Status:</span>
+                  <div className="quick-btns-row">
+                    <button
+                      type="button"
+                      disabled={saving}
+                      className={`btn-override ${viewingRsvp.rsvpStatus === "ATTENDING" ? "active-confirmed" : ""}`}
+                      onClick={() => handleQuickStatusChange(viewingRsvp.id, "ATTENDING")}
+                    >
+                      ✓ Mark Attending
+                    </button>
+                    <button
+                      type="button"
+                      disabled={saving}
+                      className={`btn-override ${viewingRsvp.rsvpStatus === "DECLINED" ? "active-declined" : ""}`}
+                      onClick={() => handleQuickStatusChange(viewingRsvp.id, "DECLINED")}
+                    >
+                      ✕ Mark Declined
+                    </button>
+                    <button
+                      type="button"
+                      disabled={saving}
+                      className={`btn-override ${viewingRsvp.rsvpStatus === "PENDING" ? "active-pending" : ""}`}
+                      onClick={() => handleQuickStatusChange(viewingRsvp.id, "PENDING")}
+                    >
+                      ⏳ Mark Pending
+                    </button>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
 
             <div className="modal-footer">
@@ -1323,17 +1340,19 @@ export const RsvpPage: React.FC<RsvpPageProps> = ({
               >
                 Close
               </button>
-              <button
-                type="button"
-                className="btn-modal-submit"
-                onClick={() => {
-                  const target = viewingRsvp;
-                  setViewingRsvp(null);
-                  openEditModal(target);
-                }}
-              >
-                Edit RSVP
-              </button>
+              {canManageRsvps && (
+                <button
+                  type="button"
+                  className="btn-modal-submit"
+                  onClick={() => {
+                    const target = viewingRsvp;
+                    setViewingRsvp(null);
+                    openEditModal(target);
+                  }}
+                >
+                  Edit RSVP
+                </button>
+              )}
             </div>
           </div>
         </div>

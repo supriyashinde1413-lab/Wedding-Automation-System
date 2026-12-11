@@ -61,7 +61,8 @@ export const GuestsPage: React.FC<GuestsPageProps> = ({
   const navigate = useNavigate();
   const currentTenant = tenants.find((t) => t.id === selectedTenantId) || tenants[0];
   const resolvedRole = activeRole || currentTenant?.role || "COORDINATOR";
-  const canDeleteGuests = resolvedRole === "OWNER" || resolvedRole === "SUPER_ADMIN";
+  const canManageGuests =
+    isPlatformAdmin || resolvedRole === "OWNER" || resolvedRole === "SUPER_ADMIN";
 
   // Data State
   const [guests, setGuests] = useState<GuestItem[]>([]);
@@ -490,25 +491,27 @@ Victoria Beckham-Smith,vicky.b@london.org,+44 7700 900077,VIP,DECLINED,0,Sending
           </div>
 
           <div className="header-action-buttons">
-            {/* CSV Import */}
-            <button
-              type="button"
-              className="btn-import-csv"
-              onClick={() => {
-                if (weddings.length > 0 && !importWeddingId) {
-                  setImportWeddingId(weddings[0].id);
-                }
-                setShowImportModal(true);
-              }}
-              title="Import guests from a CSV file"
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                <polyline points="7 10 12 15 17 10" />
-                <line x1="12" y1="15" x2="12" y2="3" />
-              </svg>
-              <span>Import CSV</span>
-            </button>
+            {/* CSV Import (OWNER / SUPER_ADMIN only) */}
+            {canManageGuests && (
+              <button
+                type="button"
+                className="btn-import-csv"
+                onClick={() => {
+                  if (weddings.length > 0 && !importWeddingId) {
+                    setImportWeddingId(weddings[0].id);
+                  }
+                  setShowImportModal(true);
+                }}
+                title="Import guests from a CSV file"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="7 10 12 15 17 10" />
+                  <line x1="12" y1="15" x2="12" y2="3" />
+                </svg>
+                <span>Import CSV</span>
+              </button>
+            )}
 
             {/* CSV Export */}
             <button
@@ -525,23 +528,25 @@ Victoria Beckham-Smith,vicky.b@london.org,+44 7700 900077,VIP,DECLINED,0,Sending
               <span>Export</span>
             </button>
 
-            {/* Add Guest Button */}
-            <button
-              type="button"
-              className="btn-add-guest"
-              onClick={() => {
-                if (weddings.length > 0 && !addWeddingId) {
-                  setAddWeddingId(weddings[0].id);
-                }
-                setShowAddModal(true);
-              }}
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                <line x1="12" y1="5" x2="12" y2="19" />
-                <line x1="5" y1="12" x2="19" y2="12" />
-              </svg>
-              <span>Add Guest</span>
-            </button>
+            {/* Add Guest Button (OWNER / SUPER_ADMIN only) */}
+            {canManageGuests && (
+              <button
+                type="button"
+                className="btn-add-guest"
+                onClick={() => {
+                  if (weddings.length > 0 && !addWeddingId) {
+                    setAddWeddingId(weddings[0].id);
+                  }
+                  setShowAddModal(true);
+                }}
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <line x1="12" y1="5" x2="12" y2="19" />
+                  <line x1="5" y1="12" x2="19" y2="12" />
+                </svg>
+                <span>Add Guest</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -709,30 +714,34 @@ Victoria Beckham-Smith,vicky.b@london.org,+44 7700 900077,VIP,DECLINED,0,Sending
               <p className="empty-desc">
                 {searchQuery || selectedWeddingFilter !== "ALL" || selectedRsvpFilter !== "ALL"
                   ? "No guests match your current filters. Clear filters to view all."
-                  : "Add your first guest manually or upload a CSV file to populate the roster."}
+                  : canManageGuests
+                    ? "Add your first guest manually or upload a CSV file to populate the roster."
+                    : "No guests are currently listed for your assigned weddings."}
               </p>
-              <div style={{ display: "flex", gap: 10, marginTop: 8 }}>
-                <button
-                  type="button"
-                  className="btn-primary"
-                  onClick={() => {
-                    if (weddings.length > 0 && !addWeddingId) setAddWeddingId(weddings[0].id);
-                    setShowAddModal(true);
-                  }}
-                >
-                  Add First Guest
-                </button>
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  onClick={() => {
-                    if (weddings.length > 0 && !importWeddingId) setImportWeddingId(weddings[0].id);
-                    setShowImportModal(true);
-                  }}
-                >
-                  📥 Bulk Import CSV
-                </button>
-              </div>
+              {canManageGuests && (
+                <div style={{ display: "flex", gap: 10, marginTop: 8 }}>
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    onClick={() => {
+                      if (weddings.length > 0 && !addWeddingId) setAddWeddingId(weddings[0].id);
+                      setShowAddModal(true);
+                    }}
+                  >
+                    Add First Guest
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={() => {
+                      if (weddings.length > 0 && !importWeddingId) setImportWeddingId(weddings[0].id);
+                      setShowImportModal(true);
+                    }}
+                  >
+                    📥 Bulk Import CSV
+                  </button>
+                </div>
+              )}
             </div>
           ) : (
             <div className="table-responsive-wrapper">
@@ -834,45 +843,45 @@ Victoria Beckham-Smith,vicky.b@london.org,+44 7700 900077,VIP,DECLINED,0,Sending
                               <span>View</span>
                             </button>
 
-                            {/* Edit Action */}
-                            <button
-                              type="button"
-                              className="action-btn action-btn-edit"
-                              onClick={() => openEditModal(g)}
-                              title="Edit guest details"
-                            >
-                              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-                                <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-                              </svg>
-                              <span>Edit</span>
-                            </button>
+                            {/* Edit, Quick RSVP Switcher & Delete Actions (OWNER / SUPER_ADMIN only) */}
+                            {canManageGuests && (
+                              <>
+                                <button
+                                  type="button"
+                                  className="action-btn action-btn-edit"
+                                  onClick={() => openEditModal(g)}
+                                  title="Edit guest details"
+                                >
+                                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                                  </svg>
+                                  <span>Edit</span>
+                                </button>
 
-                            {/* Quick RSVP Switcher */}
-                            <select
-                              className="status-dropdown-select"
-                              value={g.rsvpStatus}
-                              onChange={(e) => handleInlineRsvpChange(g.id, e.target.value as any)}
-                              title="Quickly change RSVP status"
-                            >
-                              <option value="PENDING">PENDING</option>
-                              <option value="ATTENDING">ATTENDING</option>
-                              <option value="DECLINED">DECLINED</option>
-                            </select>
+                                <select
+                                  className="status-dropdown-select"
+                                  value={g.rsvpStatus}
+                                  onChange={(e) => handleInlineRsvpChange(g.id, e.target.value as any)}
+                                  title="Quickly change RSVP status"
+                                >
+                                  <option value="PENDING">PENDING</option>
+                                  <option value="ATTENDING">ATTENDING</option>
+                                  <option value="DECLINED">DECLINED</option>
+                                </select>
 
-                            {/* Delete Action (OWNER / SUPER_ADMIN only) */}
-                            {canDeleteGuests && (
-                              <button
-                                type="button"
-                                className="action-btn action-btn-delete"
-                                onClick={() => setDeletingGuest(g)}
-                                title="Remove guest"
-                              >
-                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                  <polyline points="3 6 5 6 21 6" />
-                                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-                                </svg>
-                              </button>
+                                <button
+                                  type="button"
+                                  className="action-btn action-btn-delete"
+                                  onClick={() => setDeletingGuest(g)}
+                                  title="Remove guest"
+                                >
+                                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                    <polyline points="3 6 5 6 21 6" />
+                                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                                  </svg>
+                                </button>
+                              </>
                             )}
                           </div>
                         </td>
@@ -1328,17 +1337,19 @@ Victoria Beckham-Smith,vicky.b@london.org,+44 7700 900077,VIP,DECLINED,0,Sending
               >
                 Close
               </button>
-              <button
-                type="button"
-                className="btn-primary"
-                onClick={() => {
-                  const target = viewingGuest;
-                  setViewingGuest(null);
-                  openEditModal(target);
-                }}
-              >
-                ✏️ Edit Guest Details
-              </button>
+              {canManageGuests && (
+                <button
+                  type="button"
+                  className="btn-primary"
+                  onClick={() => {
+                    const target = viewingGuest;
+                    setViewingGuest(null);
+                    openEditModal(target);
+                  }}
+                >
+                  ✏️ Edit Guest Details
+                </button>
+              )}
             </div>
           </div>
         </div>

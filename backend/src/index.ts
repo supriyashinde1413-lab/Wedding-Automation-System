@@ -2041,7 +2041,10 @@ app.post("/guests", async (req, res) => {
       return res.status(400).json({ message: "Wedding ID and Guest Full Name are required" });
     }
 
-    const access = await requireWeddingAccess(res, auth, String(weddingId));
+    const access = await requireWeddingAccess(res, auth, String(weddingId), [
+      "OWNER",
+      "SUPER_ADMIN",
+    ]);
     if (!access) return;
 
     const guest = await prisma.$transaction(async (tx) => {
@@ -2102,7 +2105,10 @@ app.post("/guests/bulk", async (req, res) => {
       return res.status(400).json({ message: "Wedding ID and a non-empty guests list are required" });
     }
 
-    const access = await requireWeddingAccess(res, auth, String(weddingId));
+    const access = await requireWeddingAccess(res, auth, String(weddingId), [
+      "OWNER",
+      "SUPER_ADMIN",
+    ]);
     if (!access) return;
 
     const validGuests = guests
@@ -2180,14 +2186,20 @@ app.patch("/guests/:id", async (req, res) => {
       return res.status(404).json({ message: "Guest not found" });
     }
 
-    const access = await requireWeddingAccess(res, auth, guest.weddingId);
+    const access = await requireWeddingAccess(res, auth, guest.weddingId, [
+      "OWNER",
+      "SUPER_ADMIN",
+    ]);
     if (!access) return;
 
     const { fullName, email, phone, guestGroup, rsvpStatus, plusOnes, notes, dietaryReq, weddingId } = req.body;
 
     const isMovingWedding = weddingId !== undefined && weddingId !== guest.weddingId;
     if (isMovingWedding) {
-      const targetAccess = await requireWeddingAccess(res, auth, String(weddingId));
+      const targetAccess = await requireWeddingAccess(res, auth, String(weddingId), [
+        "OWNER",
+        "SUPER_ADMIN",
+      ]);
       if (!targetAccess) return;
       if (targetAccess.tenantId !== access.tenantId) {
         return res.status(403).json({
