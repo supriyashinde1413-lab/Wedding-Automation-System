@@ -210,10 +210,18 @@
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  padding: 48px 40px;
+  padding: 36px 40px 48px;
   background-color: var(--ivory-base);
   position: relative;
   overflow-y: auto;
+}
+
+.login-lang-bar {
+  width: 100%;
+  max-width: 440px;
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 18px;
 }
 
 .form-container {

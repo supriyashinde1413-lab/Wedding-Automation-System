@@ -239,8 +239,8 @@ export interface PublicWeddingTranslations {
 
 export const PUBLIC_WEDDING_TRANSLATIONS: Record<PublicLanguage, PublicWeddingTranslations> = {
   en: {
-    defaultBride: "Devika Ranawat",
-    defaultGroom: "Rohan Singhania",
+    defaultBride: "Tanvi Raje",
+    defaultGroom: "Rohan Kadam",
     nav: {
       brandSubtitle: "AURA • Royal Celebration",
       ourStory: "Our Story",
@@ -325,7 +325,7 @@ export const PUBLIC_WEDDING_TRANSLATIONS: Record<PublicLanguage, PublicWeddingTr
     },
     quote: {
       text: "“Two lives, two souls, one eternal journey bounded by honor, laughter, and timeless grace.”",
-      sub: "— Devika & Rohan • A Royal Covenant",
+      sub: "— Tanvi & Rohan • A Royal Covenant",
     },
     story: {
       tag: "Chapter by Chapter",
@@ -345,7 +345,7 @@ export const PUBLIC_WEDDING_TRANSLATIONS: Record<PublicLanguage, PublicWeddingTr
           date: "April 2024 • Lake Como",
           heading: "The Starlit Proposal",
           description:
-            "Against the quiet waters of Villa del Balbianello at dusk, Rohan asked Devika for a lifetime together. Surrounded by ancient cypress trees and violin melodies, she whispered yes before the bells chimed across the lake.",
+            "Against the quiet waters of Villa del Balbianello at dusk, Rohan asked Tanvi for a lifetime together. Surrounded by ancient cypress trees and violin melodies, she whispered yes before the bells chimed across the lake.",
         },
         {
           date: "December 2026 • Udaipur",
@@ -480,24 +480,24 @@ export const PUBLIC_WEDDING_TRANSLATIONS: Record<PublicLanguage, PublicWeddingTr
     },
     film: {
       tag: "Cinema & Memories",
-      title: "The Royal Wedding Film",
-      subtitle:
-        "Press play to experience our curated celebration reel — golden Udaipur sunsets, sacred rituals, and timeless moments in motion.",
-      badge: "4K Heritage Reel • Udaipur",
-      filmTitle: "Devika & Rohan — A Royal Udaipur Prelude",
-      filmCaption: "Captured across Lake Pichola, Zenana Courtyard & The Grand Mandap Pavilion",
-      playCta: "Play Wedding Film",
-      pauseCta: "Pause",
-      muteCta: "Mute",
-      unmuteCta: "Unmute",
-      replayCta: "Replay",
+      title: "Royal Wedding Film",
       fullscreenCta: "Fullscreen",
       durationLabel: "0:15 Highlight Reel",
       unsupportedText: "Your browser does not support HTML5 video playback.",
       emptyTitle: "Wedding Film Coming Soon",
       emptyDescription:
         "Our wedding highlight reel is being curated. Until then, explore our timeless pre-wedding and ceremony portraits below.",
-      emptyCta: "Explore Photo Gallery",
+      emptyCta: "Explore Photo Gallery", 
+      subtitle:
+        "Press play to experience our curated celebration reel — golden Udaipur sunsets, sacred rituals, and timeless moments in motion.",
+      badge: "4K Heritage Reel • Udaipur",
+      filmTitle: "Tanvi & Rohan — A Royal Udaipur Prelude",
+      filmCaption: "Captured across Lake Pichola, Zenana Courtyard & The Grand Mandap Pavilion",
+      playCta: "Play Wedding Film",
+      pauseCta: "Pause",
+      muteCta: "Mute",
+      unmuteCta: "Unmute",
+      replayCta: "Replay",
     },
     itinerary: {
       tag: "Celebration Program",

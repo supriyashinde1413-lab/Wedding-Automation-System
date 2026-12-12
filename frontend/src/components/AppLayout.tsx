@@ -1,5 +1,8 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useLanguage } from "../i18n/useLanguage";
+import type { RoleKey } from "../i18n/types";
+import { LanguageSelector } from "./LanguageSelector";
 import "./Dashboard.css";
 import type { TenantInfo } from "./Dashboard";
 
@@ -35,11 +38,14 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
   children,
 }) => {
   const navigate = useNavigate();
+  const { t } = useLanguage();
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   const currentTenant = tenants.find((t) => t.id === selectedTenantId) || tenants[0];
   const resolvedRole = isPlatformAdmin ? "SUPER_ADMIN" : currentTenant?.role || "COORDINATOR";
   const showSuperAdminNav = resolvedRole === "SUPER_ADMIN" || isPlatformAdmin;
+  const formatRoleLabel = (role: string) =>
+    t.common.roles[role as RoleKey] || role;
 
   const handleNavClick = (nav: string) => {
     setMobileSidebarOpen(false);
@@ -78,15 +84,15 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
                 </svg>
               </div>
               <div>
-                <div className="sidebar-brand-title">AURA</div>
-                <div className="sidebar-brand-subtitle">WEDDING SAAS OS</div>
+                <div className="sidebar-brand-title">{t.nav.brandTitle}</div>
+                <div className="sidebar-brand-subtitle">{t.nav.brandSubtitle}</div>
               </div>
             </div>
 
             <button
               className="sidebar-close-btn"
               onClick={() => setMobileSidebarOpen(false)}
-              aria-label="Close sidebar"
+              aria-label={t.nav.closeSidebarLabel}
             >
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <line x1="18" y1="6" x2="6" y2="18" />
@@ -97,7 +103,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
 
           {/* Navigation List */}
           <div className="sidebar-nav-container">
-            <div className="nav-section-title">Navigation</div>
+            <div className="nav-section-title">{t.nav.navSectionTitle}</div>
             <ul className="sidebar-menu">
               {/* Dashboard */}
               <li className="sidebar-menu-item">
@@ -115,7 +121,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
                         <rect x="3" y="14" width="7" height="7" />
                       </svg>
                     </span>
-                    <span>Dashboard</span>
+                    <span>{t.nav.dashboard}</span>
                   </div>
                 </button>
               </li>
@@ -133,7 +139,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
                         <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
                       </svg>
                     </span>
-                    <span>Weddings</span>
+                    <span>{t.nav.weddings}</span>
                   </div>
                   {weddingsCount > 0 && <span className="menu-badge">{weddingsCount}</span>}
                 </button>
@@ -155,7 +161,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
                         <path d="M16 3.13a4 4 0 0 1 0 7.75" />
                       </svg>
                     </span>
-                    <span>Guests</span>
+                    <span>{t.nav.guests}</span>
                   </div>
                 </button>
               </li>
@@ -176,7 +182,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
                         <line x1="3" y1="10" x2="21" y2="10" />
                       </svg>
                     </span>
-                    <span>Events &amp; Timelines</span>
+                    <span>{t.nav.events}</span>
                   </div>
                 </button>
               </li>
@@ -195,7 +201,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
                         <polyline points="22,6 12,13 2,6" />
                       </svg>
                     </span>
-                    <span>Invitations</span>
+                    <span>{t.nav.invitations}</span>
                   </div>
                 </button>
               </li>
@@ -214,7 +220,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
                         <polyline points="22 4 12 14.01 9 11.01" />
                       </svg>
                     </span>
-                    <span>RSVP Tracking</span>
+                    <span>{t.nav.rsvp}</span>
                   </div>
                 </button>
               </li>
@@ -233,7 +239,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
                         <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
                       </svg>
                     </span>
-                    <span>Settings</span>
+                    <span>{t.nav.settings}</span>
                   </div>
                 </button>
               </li>
@@ -251,7 +257,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
                           <path d="M12 2l7 4v6c0 5-3.5 9-7 10-3.5-1-7-5-7-10V6l7-4z" />
                         </svg>
                       </span>
-                      <span>Super Admin</span>
+                      <span>{t.nav.superAdmin}</span>
                     </div>
                   </button>
                 </li>
@@ -267,10 +273,10 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
               {currentTenant?.name ? currentTenant.name.charAt(0).toUpperCase() : "A"}
             </div>
             <div className="tenant-details">
-              <span className="tenant-name">{currentTenant?.name || "Wedding Org"}</span>
+              <span className="tenant-name">{currentTenant?.name || t.common.weddingOrgFallback}</span>
               <span className="tenant-role">
                 <span className="role-pulse" />
-                {resolvedRole}
+                {formatRoleLabel(resolvedRole)}
               </span>
             </div>
           </div>
@@ -285,7 +291,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
             <button
               className="mobile-menu-toggle"
               onClick={() => setMobileSidebarOpen((prev) => !prev)}
-              aria-label="Toggle navigation menu"
+              aria-label={t.nav.toggleMenuLabel}
             >
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <line x1="3" y1="12" x2="21" y2="12" />
@@ -316,10 +322,11 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
               </span>
               <select
                 className="tenant-select"
+                aria-label={t.nav.tenantSelectorLabel}
                 value={selectedTenantId}
                 onChange={(e) => {
                   const nextId = e.target.value;
-                  const nextTenant = tenants.find((t) => t.id === nextId);
+                  const nextTenant = tenants.find((item) => item.id === nextId);
                   const nextRole = isPlatformAdmin ? "SUPER_ADMIN" : nextTenant?.role;
                   setSelectedTenantId(nextId);
                   loadWeddings(token, nextId);
@@ -328,22 +335,25 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
                   }
                 }}
               >
-                {tenants.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name} ({t.role})
+                {tenants.map((tenantItem) => (
+                  <option key={tenantItem.id} value={tenantItem.id}>
+                    {tenantItem.name} ({formatRoleLabel(tenantItem.role)})
                   </option>
                 ))}
               </select>
             </div>
 
+            {/* Global Language Selector */}
+            <LanguageSelector />
+
             {/* Logout Button */}
-            <button className="logout-btn" onClick={handleLogout} title="Sign out of workspace">
+            <button className="logout-btn" onClick={handleLogout} title={t.nav.logoutTitle}>
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
                 <polyline points="16 17 21 12 16 7" />
                 <line x1="21" y1="12" x2="9" y2="12" />
               </svg>
-              <span>Logout</span>
+              <span>{t.nav.logout}</span>
             </button>
           </div>
         </header>

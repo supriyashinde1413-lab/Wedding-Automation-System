@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { AppLayout } from "./AppLayout";
+import { LanguageSelector } from "./LanguageSelector";
 import type { TenantInfo, Wedding, AuditLog } from "./Dashboard";
 import "./SettingsPage.css";
 import { API_BASE } from "../config";
@@ -135,7 +136,6 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [jobTitle, setJobTitle] = useState("Managing Director & Lead Wedding Curator");
-  const [language, setLanguage] = useState("en-IN");
   const [timezone, setTimezone] = useState("Asia/Kolkata");
   const [avatarInitials, setAvatarInitials] = useState("US");
 
@@ -145,7 +145,6 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
     email: "",
     phone: "",
     jobTitle: "Managing Director & Lead Wedding Curator",
-    language: "en-IN",
     timezone: "Asia/Kolkata",
   });
 
@@ -230,7 +229,6 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         const resolvedEmail = u.email || "";
         const resolvedPhone = u.phone || "";
         const resolvedJobTitle = prefs.jobTitle || "Managing Director & Lead Wedding Curator";
-        const resolvedLanguage = prefs.language || "en-IN";
         const resolvedTimezone = prefs.timezone || "Asia/Kolkata";
 
         setCurrentUserId(u.id);
@@ -239,7 +237,6 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         setEmail(resolvedEmail);
         setPhone(resolvedPhone);
         setJobTitle(resolvedJobTitle);
-        setLanguage(resolvedLanguage);
         setTimezone(resolvedTimezone);
         setAvatarInitials(getInitials(resolvedFullName));
         setSavedProfile({
@@ -247,7 +244,6 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           email: resolvedEmail,
           phone: resolvedPhone,
           jobTitle: resolvedJobTitle,
-          language: resolvedLanguage,
           timezone: resolvedTimezone,
         });
 
@@ -424,11 +420,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         email: updatedEmail,
         phone: updatedPhone,
         jobTitle,
-        language,
         timezone,
       });
 
-      writeLocalPrefs(updated.id || currentUserId, { jobTitle, language, timezone });
+      writeLocalPrefs(updated.id || currentUserId, { jobTitle, timezone });
       if (activeTenantId) {
         await Promise.all([reloadMembers(activeTenantId), loadAuditLogs(token, activeTenantId)]);
       }
@@ -886,16 +881,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               <div className="form-row">
                 <div className="form-group flex-1">
                   <label className="form-label">Preferred Platform Language</label>
-                  <select
-                    className="form-control"
-                    value={language}
-                    onChange={(e) => setLanguage(e.target.value)}
-                  >
-                    <option value="en-IN">English (India)</option>
-                    <option value="en-GB">English (UK)</option>
-                    <option value="mr-IN">मराठी (Marathi)</option>
-                    <option value="hi-IN">हिन्दी (Hindi)</option>
-                  </select>
+                  <div style={{ display: "flex", alignItems: "center", minHeight: 40 }}>
+                    <LanguageSelector />
+                  </div>
                 </div>
 
                 <div className="form-group flex-1">
@@ -922,7 +910,6 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                     setEmail(savedProfile.email);
                     setPhone(savedProfile.phone);
                     setJobTitle(savedProfile.jobTitle);
-                    setLanguage(savedProfile.language);
                     setTimezone(savedProfile.timezone);
                     setAvatarInitials(getInitials(savedProfile.fullName));
                     setStatusMsg("Reset personal form to saved values.");

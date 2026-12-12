@@ -1,0 +1,48 @@
+import type { NavTranslations, SupportedLanguage } from "../types";
+
+export const navTranslations: Record<SupportedLanguage, NavTranslations> = {
+  en: {
+    brandTitle: "AURA",
+    brandSubtitle: "WEDDING SAAS OS",
+    closeSidebarLabel: "Close sidebar",
+    toggleMenuLabel: "Toggle navigation menu",
+    navSectionTitle: "Navigation",
+    dashboard: "Dashboard",
+    weddings: "Weddings",
+    guests: "Guests",
+    events: "Events & Timelines",
+    invitations: "Invitations",
+    rsvp: "RSVP Tracking",
+    settings: "Settings",
+    superAdmin: "Super Admin",
+    tenantSelectorLabel: "Active organization",
+    logout: "Logout",
+    logoutTitle: "Sign out of workspace",
+    pageTitles: {
+      dashboard: "Wedding Operations Center",
+      dashboardBreadcrumb: "Operations / Dashboard",
+    },
+  },
+  mr: {
+    brandTitle: "AURA",
+    brandSubtitle: "वेडिंग SaaS प्रणाली",
+    closeSidebarLabel: "साइडबार बंद करा",
+    toggleMenuLabel: "नेव्हिगेशन मेनू उघडा/बंद करा",
+    navSectionTitle: "मुख्य विभाग",
+    dashboard: "डॅशबोर्ड",
+    weddings: "विवाह सोहळे",
+    guests: "पाहुणे",
+    events: "कार्यक्रम व वेळापत्रक",
+    invitations: "निमंत्रणे",
+    rsvp: "RSVP मागोवा",
+    settings: "सेटिंग्ज",
+    superAdmin: "सुपर अ‍ॅडमिन",
+    tenantSelectorLabel: "सक्रिय संस्था",
+    logout: "लॉगआउट",
+    logoutTitle: "कार्यक्षेत्रातून बाहेर पडा",
+    pageTitles: {
+      dashboard: "विवाह संचालन केंद्र",
+      dashboardBreadcrumb: "संचालन / डॅशबोर्ड",
+    },
+  },
+};

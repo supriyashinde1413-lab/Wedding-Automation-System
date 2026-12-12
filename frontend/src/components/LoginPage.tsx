@@ -1,4 +1,6 @@
 import React, { useState } from "react";
+import { useLanguage } from "../i18n/useLanguage";
+import { LanguageSelector } from "./LanguageSelector";
 import "./LoginPage.css";
 
 interface LoginPageProps {
@@ -32,6 +34,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   errorMsg,
   statusMsg,
 }) => {
+  const { t } = useLanguage();
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
 
@@ -50,22 +53,23 @@ export const LoginPage: React.FC<LoginPageProps> = ({
             </svg>
           </div>
           <div className="brand-text-wrap">
-            <span className="brand-title">AURA</span>
-            <span className="brand-sub">Wedding Management OS</span>
+            <span className="brand-title">{t.auth.brandTitle}</span>
+            <span className="brand-sub">{t.auth.brandSubtitle}</span>
           </div>
         </div>
 
         {/* Hero Narrative Content */}
         <div className="hero-body">
           <div className="hero-pill">
-            <span>✦ Bespoke Multi-Tenant SaaS</span>
+            <span>{t.auth.heroPill}</span>
           </div>
           <h1 className="hero-heading">
-            Where Timeless Romance Meets <em>Precision</em> Orchestration.
+            {t.auth.heroHeadingPrefix}
+            <em>{t.auth.heroHeadingHighlight}</em>
+            {t.auth.heroHeadingSuffix}
           </h1>
           <p className="hero-description">
-            The premier multi-tenant management platform built for luxury wedding planners,
-            curators, and coordinators to deliver unforgettable celebrations with complete confidence.
+            {t.auth.heroDescription}
           </p>
         </div>
 
@@ -74,13 +78,13 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           <div className="hero-card">
             <div className="card-stars">★ ★ ★ ★ ★</div>
             <p className="card-quote">
-              &ldquo;Aura streamlined our high-profile destination weddings across Lake Como and Provence. The tenant isolation and elegance are simply unmatched.&rdquo;
+              {t.auth.heroQuote}
             </p>
             <div className="card-author-row">
-              <span className="card-author">Genevieve &amp; Co. Luxury Events</span>
+              <span className="card-author">{t.auth.heroQuoteAuthor}</span>
               <div className="card-metrics">
-                <span>✦ 10,000+ Celebrations</span>
-                <span>• 99.9% Uptime</span>
+                <span>{t.auth.heroMetricCelebrations}</span>
+                <span>{t.auth.heroMetricUptime}</span>
               </div>
             </div>
           </div>
@@ -89,19 +93,20 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
       {/* ================= RIGHT SIDE: PREMIUM LOGIN FORM ================= */}
       <main className="login-form-panel">
+        <div className="login-lang-bar">
+          <LanguageSelector />
+        </div>
         <div className="form-container">
           {/* Header */}
           <div className="form-header">
             <div className="form-portal-badge">
-              Enterprise Access Portal
+              {t.auth.portalBadge}
             </div>
             <h2 className="form-title">
-              {isRegister ? "Register Organization" : "Welcome Back"}
+              {isRegister ? t.auth.registerTitle : t.auth.loginTitle}
             </h2>
             <p className="form-subtitle">
-              {isRegister
-                ? "Provision a dedicated tenant workspace for your event management team."
-                : "Enter your credentials to access your luxury wedding dashboard."}
+              {isRegister ? t.auth.registerSubtitle : t.auth.loginSubtitle}
             </p>
           </div>
 
@@ -119,7 +124,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                 <polyline points="10 17 15 12 10 7" />
                 <line x1="15" y1="12" x2="3" y2="12" />
               </svg>
-              Sign In
+              {t.auth.tabSignIn}
             </button>
             <button
               type="button"
@@ -134,7 +139,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                 <line x1="20" y1="8" x2="20" y2="14" />
                 <line x1="23" y1="11" x2="17" y2="11" />
               </svg>
-              Register Tenant
+              {t.auth.tabRegisterTenant}
             </button>
           </div>
 
@@ -169,7 +174,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
             {isRegister && (
               <>
                 <div className="form-field-group">
-                  <label className="field-label" htmlFor="fullName">Full Name</label>
+                  <label className="field-label" htmlFor="fullName">{t.auth.fullNameLabel}</label>
                   <div className="field-input-wrapper">
                     <span className="field-icon">
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -181,7 +186,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                       id="fullName"
                       type="text"
                       className="field-input"
-                      placeholder="e.g. Julianne Vance"
+                      placeholder={t.auth.fullNamePlaceholder}
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
                       required
@@ -190,7 +195,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                 </div>
 
                 <div className="form-field-group">
-                  <label className="field-label" htmlFor="tenantName">Organization / Tenant Name</label>
+                  <label className="field-label" htmlFor="tenantName">{t.auth.tenantNameLabel}</label>
                   <div className="field-input-wrapper">
                     <span className="field-icon">
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -208,7 +213,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                       id="tenantName"
                       type="text"
                       className="field-input"
-                      placeholder="e.g. Vance &amp; Co. Luxury Events"
+                      placeholder={t.auth.tenantNamePlaceholder}
                       value={tenantName}
                       onChange={(e) => setTenantName(e.target.value)}
                       required
@@ -220,7 +225,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
             {/* Email Field */}
             <div className="form-field-group">
-              <label className="field-label" htmlFor="email">Corporate Email</label>
+              <label className="field-label" htmlFor="email">{t.auth.emailLabel}</label>
               <div className="field-input-wrapper">
                 <span className="field-icon">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -232,7 +237,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   id="email"
                   type="email"
                   className="field-input"
-                  placeholder="name@organization.com"
+                  placeholder={t.auth.emailPlaceholder}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
@@ -243,7 +248,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
             {/* Password Field with Toggle */}
             <div className="form-field-group">
-              <label className="field-label" htmlFor="password">Password</label>
+              <label className="field-label" htmlFor="password">{t.auth.passwordLabel}</label>
               <div className="field-input-wrapper">
                 <span className="field-icon">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -255,7 +260,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   id="password"
                   type={showPassword ? "text" : "password"}
                   className="field-input"
-                  placeholder="••••••••••••"
+                  placeholder={t.auth.passwordPlaceholder}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
@@ -265,8 +270,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   type="button"
                   className="password-toggle-btn"
                   onClick={() => setShowPassword((prev) => !prev)}
-                  title={showPassword ? "Hide password" : "Show password"}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  title={showPassword ? t.auth.hidePassword : t.auth.showPassword}
+                  aria-label={showPassword ? t.auth.hidePassword : t.auth.showPassword}
                 >
                   {showPassword ? (
                     <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -292,23 +297,23 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   checked={rememberMe}
                   onChange={(e) => setRememberMe(e.target.checked)}
                 />
-                Remember this device
+                {t.auth.rememberDevice}
               </label>
 
               {!isRegister && (
                 <button
                   type="button"
                   className="forgot-link"
-                  onClick={() => alert("Password reset assistance has been sent to your administrator.")}
+                  onClick={() => alert(t.auth.forgotPasswordNotice)}
                 >
-                  Forgot password?
+                  {t.auth.forgotPassword}
                 </button>
               )}
             </div>
 
             {/* Submit Button */}
             <button type="submit" className="submit-btn">
-              <span>{isRegister ? "Create Account & Provision Tenant" : "Sign In to Workspace"}</span>
+              <span>{isRegister ? t.auth.registerSubmit : t.auth.loginSubmit}</span>
               <svg className="btn-arrow-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                 <line x1="5" y1="12" x2="19" y2="12" />
                 <polyline points="12 5 19 12 12 19" />
@@ -319,14 +324,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           {/* Toggle Register/Login Link */}
           <div className="form-footer-switch">
             <span>
-              {isRegister ? "Already part of an active tenant?" : "Need an organization workspace?"}
+              {isRegister ? t.auth.alreadyActiveTenant : t.auth.needWorkspace}
             </span>
             <button
               type="button"
               className="switch-mode-btn"
               onClick={() => setIsRegister((prev) => !prev)}
             >
-              {isRegister ? "Sign in to existing account" : "Register a New Tenant"}
+              {isRegister ? t.auth.switchToLogin : t.auth.switchToRegister}
             </button>
           </div>
 
@@ -336,10 +341,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
               </svg>
-              <span>Bank-Grade 256-Bit SSL • Isolated Multi-Tenant Architecture</span>
+              <span>{t.auth.securityBadge}</span>
             </div>
             <p className="copyright-text">
-              &copy; 2026 Aura Wedding SaaS Technologies Inc. All rights reserved.
+              {t.auth.copyright}
             </p>
           </footer>
         </div>

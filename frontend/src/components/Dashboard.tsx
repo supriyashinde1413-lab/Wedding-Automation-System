@@ -2,6 +2,8 @@ import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AppLayout } from "./AppLayout";
 import { WEDDING_LIFECYCLE_STAGES, getWeddingStatusLabel } from "./weddingLifecycle";
+import { useLanguage } from "../i18n/useLanguage";
+import type { WeddingStatusKey } from "../i18n/types";
 import "./Dashboard.css";
 
 export interface TenantInfo {
@@ -129,10 +131,14 @@ export const Dashboard: React.FC<DashboardProps> = ({
   setErrorMsg,
 }) => {
   const navigate = useNavigate();
+  const { lang, t } = useLanguage();
   const [searchQuery, setSearchQuery] = useState("");
-  const currentTenant = tenants.find((t) => t.id === selectedTenantId) || tenants[0];
+  const currentTenant = tenants.find((item) => item.id === selectedTenantId) || tenants[0];
   const resolvedRole = activeRole || currentTenant?.role || "COORDINATOR";
   const canManageWeddings = resolvedRole === "OWNER" || resolvedRole === "SUPER_ADMIN";
+  const locale = lang === "mr" ? "mr-IN" : "en-US";
+  const getLocalizedStatus = (status: string) =>
+    t.common.weddingStatus[status as WeddingStatusKey] || getWeddingStatusLabel(status);
 
   // Filter weddings by title, bride or groom name
   const filteredWeddings = weddings.filter((w) => {
@@ -165,8 +171,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
       loadAuditLogs={loadAuditLogs}
       token={token}
       isPlatformAdmin={isPlatformAdmin}
-      pageTitle="Wedding Operations Center"
-      breadcrumb="Operations / Dashboard"
+      pageTitle={t.nav.pageTitles.dashboard}
+      breadcrumb={t.nav.pageTitles.dashboardBreadcrumb}
     >
       <main className="dashboard-content">
         {/* Notification Banners */}
@@ -179,7 +185,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
               </svg>
               <span>{statusMsg}</span>
             </div>
-            <button className="dash-alert-close" onClick={() => setStatusMsg("")}>&times;</button>
+            <button
+              className="dash-alert-close"
+              onClick={() => setStatusMsg("")}
+              aria-label={t.common.closeNotification}
+            >
+              &times;
+            </button>
           </div>
         )}
 
@@ -193,7 +205,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
               </svg>
               <span>{errorMsg}</span>
             </div>
-            <button className="dash-alert-close" onClick={() => setErrorMsg("")}>&times;</button>
+            <button
+              className="dash-alert-close"
+              onClick={() => setErrorMsg("")}
+              aria-label={t.common.closeNotification}
+            >
+              &times;
+            </button>
           </div>
         )}
 
@@ -202,10 +220,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
           {/* Total Weddings */}
           <div className="kpi-card" style={{ cursor: "pointer" }} onClick={() => navigate("/weddings")}>
             <div className="kpi-info">
-              <span className="kpi-label">Total Weddings</span>
+              <span className="kpi-label">{t.dashboard.kpiTotalWeddings}</span>
               <span className="kpi-value">{totalWeddings}</span>
               <span className="kpi-subtext">
-                <span className="kpi-subtext-trend">+100%</span> active portfolios
+                <span className="kpi-subtext-trend">{t.dashboard.kpiActivePortfoliosBadge}</span>{" "}
+                {t.dashboard.kpiActivePortfoliosSuffix}
               </span>
             </div>
             <div className="kpi-icon-wrap">
@@ -218,9 +237,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
           {/* Total Guests */}
           <div className="kpi-card">
             <div className="kpi-info">
-              <span className="kpi-label">Estimated Guests</span>
-              <span className="kpi-value">{estimatedGuests.toLocaleString()}</span>
-              <span className="kpi-subtext">Across registered celebrations</span>
+              <span className="kpi-label">{t.dashboard.kpiEstimatedGuests}</span>
+              <span className="kpi-value">{estimatedGuests.toLocaleString(locale)}</span>
+              <span className="kpi-subtext">{t.dashboard.kpiEstimatedGuestsSub}</span>
             </div>
             <div className="kpi-icon-wrap">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -235,9 +254,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
           {/* Upcoming Events */}
           <div className="kpi-card">
             <div className="kpi-info">
-              <span className="kpi-label">Upcoming Events</span>
+              <span className="kpi-label">{t.dashboard.kpiUpcomingEvents}</span>
               <span className="kpi-value">{activeEvents}</span>
-              <span className="kpi-subtext">Planning &amp; confirmed dates</span>
+              <span className="kpi-subtext">{t.dashboard.kpiUpcomingEventsSub}</span>
             </div>
             <div className="kpi-icon-wrap">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -252,9 +271,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
           {/* RSVP Responses */}
           <div className="kpi-card">
             <div className="kpi-info">
-              <span className="kpi-label">RSVP Response Rate</span>
+              <span className="kpi-label">{t.dashboard.kpiRsvpRate}</span>
               <span className="kpi-value">{rsvpRate}</span>
-              <span className="kpi-subtext">Average digital turnouts</span>
+              <span className="kpi-subtext">{t.dashboard.kpiRsvpRateSub}</span>
             </div>
             <div className="kpi-icon-wrap">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -277,9 +296,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   </svg>
                 </div>
                 <div>
-                  <h2 className="card-main-title">Add New Wedding Celebration</h2>
+                  <h2 className="card-main-title">{t.dashboard.addWeddingTitle}</h2>
                   <p className="card-main-desc">
-                    Register a new couple, reserve calendar dates, and initialize the wedding portal.
+                    {t.dashboard.addWeddingDesc}
                   </p>
                 </div>
               </div>
@@ -287,11 +306,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
             <form onSubmit={handleCreateWedding} className="form-fields-grid">
               <div className="form-col">
-                <label className="form-label" htmlFor="wTitle">Wedding Title *</label>
+                <label className="form-label" htmlFor="wTitle">{t.dashboard.weddingTitleLabel}</label>
                 <input
                   id="wTitle"
                   className="form-input"
-                  placeholder="e.g. Royal Vance &amp; Sinclair Gala"
+                  placeholder={t.dashboard.weddingTitlePlaceholder}
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   required
@@ -299,29 +318,29 @@ export const Dashboard: React.FC<DashboardProps> = ({
               </div>
 
               <div className="form-col">
-                <label className="form-label" htmlFor="wBride">Bride's Full Name</label>
+                <label className="form-label" htmlFor="wBride">{t.dashboard.brideNameLabel}</label>
                 <input
                   id="wBride"
                   className="form-input"
-                  placeholder="e.g. Julianne Vance"
+                  placeholder={t.dashboard.brideNamePlaceholder}
                   value={brideName}
                   onChange={(e) => setBrideName(e.target.value)}
                 />
               </div>
 
               <div className="form-col">
-                <label className="form-label" htmlFor="wGroom">Groom's Full Name</label>
+                <label className="form-label" htmlFor="wGroom">{t.dashboard.groomNameLabel}</label>
                 <input
                   id="wGroom"
                   className="form-input"
-                  placeholder="e.g. Arthur Sinclair"
+                  placeholder={t.dashboard.groomNamePlaceholder}
                   value={groomName}
                   onChange={(e) => setGroomName(e.target.value)}
                 />
               </div>
 
               <div className="form-col">
-                <label className="form-label" htmlFor="wDate">Wedding Date</label>
+                <label className="form-label" htmlFor="wDate">{t.dashboard.weddingDateLabel}</label>
                 <input
                   id="wDate"
                   type="date"
@@ -336,7 +355,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   <line x1="12" y1="5" x2="12" y2="19" />
                   <line x1="5" y1="12" x2="19" y2="12" />
                 </svg>
-                <span>Add Wedding</span>
+                <span>{t.dashboard.addWeddingButton}</span>
               </button>
             </form>
           </section>
@@ -345,10 +364,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
             <div className="card-title-group">
               <div>
                 <h2 className="card-main-title" style={{ fontSize: "1.05rem" }}>
-                  Coordinator Workspace (Assigned Weddings Only)
+                  {t.dashboard.coordinatorWorkspaceTitle}
                 </h2>
                 <p className="card-main-desc" style={{ margin: 0 }}>
-                  You can view guest rosters, track RSVPs, and perform permitted communication tasks for weddings assigned to you. Wedding setup, guest editing, team members, and settings are restricted to Owners.
+                  {t.dashboard.coordinatorWorkspaceDesc}
                 </p>
               </div>
             </div>
@@ -361,7 +380,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
           <section className="weddings-list-card">
             <div className="card-top-bar">
               <div className="card-title-count">
-                <h3 className="section-title">Weddings Directory</h3>
+                <h3 className="section-title">{t.dashboard.directoryTitle}</h3>
                 <span className="count-pill">{weddings.length}</span>
               </div>
 
@@ -376,7 +395,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   <input
                     type="text"
                     className="search-input"
-                    placeholder="Search weddings..."
+                    placeholder={t.dashboard.searchPlaceholder}
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                   />
@@ -388,7 +407,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   style={{ padding: "6px 12px", fontSize: 12, display: "flex", alignItems: "center", gap: 4 }}
                   onClick={() => navigate("/weddings")}
                 >
-                  <span>Manage All</span>
+                  <span>{t.dashboard.manageAll}</span>
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <polyline points="9 18 15 12 9 6" />
                   </svg>
@@ -403,11 +422,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
                   </svg>
                 </div>
-                <h4 className="empty-title">No Weddings Found</h4>
+                <h4 className="empty-title">{t.dashboard.noWeddingsTitle}</h4>
                 <p className="empty-desc">
                   {searchQuery
-                    ? "No celebrations match your search criteria."
-                    : "Register your first wedding celebration using the form above."}
+                    ? t.dashboard.noWeddingsSearchDesc
+                    : canManageWeddings
+                      ? t.dashboard.noWeddingsOwnerEmptyDesc
+                      : t.dashboard.noWeddingsCoordinatorEmptyDesc}
                 </p>
               </div>
             ) : (
@@ -415,16 +436,16 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 <table className="weddings-table">
                   <thead>
                     <tr>
-                      <th>Couple &amp; Celebration</th>
-                      <th>Wedding Date</th>
-                      <th>Status</th>
-                      <th style={{ textAlign: "right" }}>Actions</th>
+                      <th>{t.dashboard.colCoupleCelebration}</th>
+                      <th>{t.dashboard.colWeddingDate}</th>
+                      <th>{t.dashboard.colStatus}</th>
+                      <th style={{ textAlign: "right" }}>{t.dashboard.colActions}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {filteredWeddings.map((w) => {
-                      const bride = w.brideName || "Bride";
-                      const groom = w.groomName || "Groom";
+                      const bride = w.brideName || t.common.brideFallback;
+                      const groom = w.groomName || t.common.groomFallback;
                       const initials = `${groom.charAt(0)}&${bride.charAt(0)}`;
                       return (
                         <tr key={w.id}>
@@ -453,12 +474,20 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                 <line x1="8" y1="2" x2="8" y2="6" />
                                 <line x1="3" y1="10" x2="21" y2="10" />
                               </svg>
-                              <span>{w.weddingDate ? new Date(w.weddingDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "TBD"}</span>
+                              <span>
+                                {w.weddingDate
+                                  ? new Date(w.weddingDate).toLocaleDateString(locale, {
+                                      month: "short",
+                                      day: "numeric",
+                                      year: "numeric",
+                                    })
+                                  : t.common.tbd}
+                              </span>
                             </div>
                           </td>
                           <td>
                             <span className={`status-pill status-${w.status}`}>
-                              {getWeddingStatusLabel(w.status)}
+                              {getLocalizedStatus(w.status)}
                             </span>
                           </td>
                           <td>
@@ -469,24 +498,24 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                     className="status-dropdown-select"
                                     value={w.status}
                                     onChange={(e) => handleStatusChange(w.id, e.target.value)}
-                                    title="Change wedding lifecycle status"
+                                    title={t.dashboard.changeStatusTitle}
                                   >
                                     {WEDDING_LIFECYCLE_STAGES.map((stage) => (
                                       <option key={stage.value} value={stage.value}>
-                                        {stage.label}
+                                        {getLocalizedStatus(stage.value)}
                                       </option>
                                     ))}
                                   </select>
                                   <button
                                     className="action-delete-btn"
                                     onClick={() => handleDeleteWedding(w.id)}
-                                    title="Delete wedding"
+                                    title={t.dashboard.deleteWeddingTitle}
                                   >
                                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                                       <polyline points="3 6 5 6 21 6" />
                                       <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
                                     </svg>
-                                    <span>Delete</span>
+                                    <span>{t.common.delete}</span>
                                   </button>
                                 </>
                               ) : (
@@ -494,9 +523,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                   type="button"
                                   className="status-dropdown-select"
                                   onClick={() => navigate("/guests")}
-                                  title="View guest information for assigned weddings"
+                                  title={t.dashboard.assignedAccessTitle}
                                 >
-                                  Assigned Access
+                                  {t.dashboard.assignedAccess}
                                 </button>
                               )}
                             </div>
@@ -515,20 +544,20 @@ export const Dashboard: React.FC<DashboardProps> = ({
             <section className="audit-logs-card">
               <div className="logs-header">
                 <div className="card-title-count">
-                  <h3 className="section-title">Recent Activity</h3>
+                  <h3 className="section-title">{t.dashboard.recentActivityTitle}</h3>
                   <span className="count-pill">{logs.length}</span>
                 </div>
               </div>
 
               {logs.length === 0 ? (
                 <div className="empty-logs-text">
-                  No activity recorded for this tenant yet.
+                  {t.dashboard.noActivityText}
                 </div>
               ) : (
                 <ul className="logs-timeline-list">
                   {logs.slice(0, 15).map((log) => {
-                    const actorName = log.actor?.fullName || log.actor?.email || "System Operator";
-                    const formattedDate = new Date(log.createdAt).toLocaleTimeString([], {
+                    const actorName = log.actor?.fullName || log.actor?.email || t.common.systemOperator;
+                    const formattedDate = new Date(log.createdAt).toLocaleTimeString(locale, {
                       hour: "2-digit",
                       minute: "2-digit",
                     });
@@ -546,8 +575,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
                           </div>
                           {(log.fromStatus || log.toStatus) && (
                             <div style={{ fontSize: "0.78rem", color: "#721C24", fontWeight: 600, marginTop: 2 }}>
-                              {log.fromStatus ? `${getWeddingStatusLabel(log.fromStatus)} → ` : ""}
-                              {log.toStatus ? getWeddingStatusLabel(log.toStatus) : ""}
+                              {log.fromStatus ? `${getLocalizedStatus(log.fromStatus)} → ` : ""}
+                              {log.toStatus ? getLocalizedStatus(log.toStatus) : ""}
                             </div>
                           )}
                           {log.note && (
@@ -556,7 +585,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
                             </div>
                           )}
                           <div className="log-actor-row">
-                            by <span className="log-actor-name">{actorName}</span> • {formattedDate}
+                            {t.dashboard.activityByPrefix}{" "}
+                            <span className="log-actor-name">{actorName}</span> • {formattedDate}
                           </div>
                         </div>
                       </li>

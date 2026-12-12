@@ -11,6 +11,7 @@ import { SettingsPage } from "./components/SettingsPage";
 import { SuperAdminPage } from "./components/SuperAdminPage";
 import { PublicWeddingHome } from "./components/PublicWeddingHome";
 import { API_BASE } from "./config";
+import { useLanguage } from "./i18n/useLanguage";
 
 export interface AssignedWeddingPermission {
   weddingId: string;
@@ -20,6 +21,7 @@ export interface AssignedWeddingPermission {
 
 export function App() {
   const navigate = useNavigate();
+  const { t } = useLanguage();
   const isLoggingOutRef = useRef(false);
   const [token, setToken] = useState<string>(() => localStorage.getItem("ws_token") || "");
   const [email, setEmail] = useState("");
@@ -134,16 +136,16 @@ export function App() {
       });
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.message || "Authentication failed");
+        throw new Error(data.message || t.auth.authFailedFallback);
       }
 
       localStorage.setItem("ws_token", data.token);
       setToken(data.token);
       setPassword("");
-      setStatusMsg(data.message || "यशस्वी");
+      setStatusMsg(data.message || t.auth.authSuccessFallback);
       navigate("/dashboard");
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Auth error");
+      setErrorMsg(err instanceof Error ? err.message : t.auth.authErrorFallback);
     }
   }
 
@@ -171,16 +173,16 @@ export function App() {
       });
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.message || "Could not create wedding");
+        throw new Error(data.message || t.dashboard.weddingCreateFailedFallback);
       }
 
       setTitle("");
       setBrideName("");
       setGroomName("");
-      setStatusMsg(data.message || "Wedding तयार झाले");
+      setStatusMsg(data.message || t.dashboard.weddingCreatedFallback);
       await Promise.all([loadWeddings(token, selectedTenantId), loadAuditLogs(token, selectedTenantId)]);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Create error");
+      setErrorMsg(err instanceof Error ? err.message : t.dashboard.weddingCreateFailedFallback);
     }
   }
 
@@ -197,12 +199,12 @@ export function App() {
       });
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.message || "Update failed");
+        throw new Error(data.message || t.dashboard.weddingUpdateFailedFallback);
       }
-      setStatusMsg(data.message || "Status अपडेट झाला");
+      setStatusMsg(data.message || t.dashboard.weddingStatusUpdatedFallback);
       await Promise.all([loadWeddings(token, selectedTenantId), loadAuditLogs(token, selectedTenantId)]);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Update error");
+      setErrorMsg(err instanceof Error ? err.message : t.dashboard.weddingUpdateFailedFallback);
     }
   }
 
@@ -215,12 +217,12 @@ export function App() {
       });
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.message || "Delete failed");
+        throw new Error(data.message || t.dashboard.weddingDeleteFailedFallback);
       }
-      setStatusMsg("Wedding हटवले");
+      setStatusMsg(data.message || t.dashboard.weddingDeletedFallback);
       await Promise.all([loadWeddings(token, selectedTenantId), loadAuditLogs(token, selectedTenantId)]);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Delete error");
+      setErrorMsg(err instanceof Error ? err.message : t.dashboard.weddingDeleteFailedFallback);
     }
   }
 
